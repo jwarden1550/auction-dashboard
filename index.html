@@ -44,6 +44,10 @@ h1 .g{color:var(--green)}
 .tab .count{color:var(--text);margin-left:8px}
 .tab.on .count{color:var(--green)}
 .tabtools{display:flex;gap:8px;padding-bottom:8px;align-items:center;flex-wrap:wrap}
+.oldtabs{margin-left:16px;padding-left:14px;border-left:1px solid var(--line);opacity:.5;white-space:nowrap}
+.oldtabs:hover,.oldtabs:focus-within{opacity:1}
+.oldlab{font-size:10.5px;letter-spacing:1.5px;margin-right:2px}
+.tab.old{font-size:11.5px;padding:12px 9px;letter-spacing:1.5px}
 .pulled{color:var(--muted);opacity:.62;font-size:11px;letter-spacing:.6px;white-space:nowrap;margin-right:4px}
 
 .card{border:1px solid var(--line);border-radius:10px;background:var(--panel)}
@@ -502,7 +506,8 @@ td.pickc input,th.pickc input{width:16px;height:16px;padding:0;accent-color:var(
 .rsctl input[type="search"]{width:230px}
 .rsctl .colbtn.on{color:var(--green);border-color:var(--green-dim)}
 #rsTbl th:nth-child(2),#rsTbl td:nth-child(2),#rsCut th:nth-child(2),#rsCut td:nth-child(2){text-align:right}
-#rsTbl td.wrap,#rsCut td.wrap,#rsWait td.wrap,#rsSales td.wrap{white-space:normal;min-width:170px;max-width:330px}
+#rsTbl td.wrap,#rsCut td.wrap,#rsWait td.wrap,#rsSales td.wrap,#rsLive td.wrap{white-space:normal;min-width:170px;max-width:330px}
+.rsctl .colbtn.out{color:var(--red);border-color:var(--red-dim);text-decoration:line-through}
 #rsTbl tbody tr:hover td{background:var(--panel-2)}
 .also{display:inline-block;border:1px solid var(--line);border-radius:5px;padding:0 5px;font-size:10.5px;opacity:.7;margin-left:6px;cursor:help;white-space:nowrap}
 </style>
@@ -520,13 +525,17 @@ td.pickc input,th.pickc input{width:16px;height:16px;padding:0;accent-color:var(
 
 <div class="tabs">
   <div>
-    <button class="tab on" data-page="lots">COMPLETED AUCTIONS</button>
+    <button class="tab on" data-page="lots">SALES</button>
     <button class="tab" data-page="pipe">PIPELINE <span class="count" id="pipeTabCount"></span></button>
-    <button class="tab" data-page="secs">SECTIONS <span class="count" id="secsTabCount"></span></button>
-    <button class="tab" data-page="break">BREAKDOWN</button>
-    <button class="tab" data-page="rlz">SOLD ÷ EV</button>
-    <button class="tab" data-page="prem">PREMIER <span class="count" id="premTabCount"></span></button>
     <button class="tab" data-page="rs">RESEARCH</button>
+    <!-- The three views RESEARCH took over. Still reachable so its figures can
+         be checked against them; to be removed once that is confirmed. -->
+    <span class="oldtabs" title="The views RESEARCH replaced. Kept for now to compare against; they will be removed.">
+      <span class="oldlab">PREVIOUS VIEWS</span>
+      <button class="tab old" data-page="break">BREAKDOWN</button>
+      <button class="tab old" data-page="rlz">SOLD ÷ EV</button>
+      <button class="tab old" data-page="prem">PREMIER <span class="count" id="premTabCount"></span></button>
+    </span>
   </div>
   <div class="tabtools">
     <span class="pulled" id="mGen" title="These views are cached briefly, so this is when the data itself was read"></span>
@@ -541,7 +550,7 @@ td.pickc input,th.pickc input{width:16px;height:16px;padding:0;accent-color:var(
   <div class="kpis" id="kpis"></div>
 
   <div class="card" style="margin-top:16px">
-    <div class="card-h"><span><span id="lotHead">COMPLETED AUCTIONS</span><span class="lotfresh" id="lotFresh"></span></span>
+    <div class="card-h"><span><span id="lotHead">SALES</span><span class="lotfresh" id="lotFresh"></span></span>
       <span class="hbtns">
         <span class="drange">SOLD
           <input type="date" id="fFrom" title="sold on or after this day">
@@ -569,8 +578,9 @@ td.pickc input,th.pickc input{width:16px;height:16px;padding:0;accent-color:var(
  <div id="pipeMain">
 
   <div class="kpis" id="pipeKpis"></div>
+  <div class="kpis hidden" id="secKpis"></div>
 
-  <div class="pills" style="margin-top:16px">
+  <div class="pills" style="margin-top:16px" id="pipeCats">
     <button class="pill-btn on" data-cat="card">CARDS</button>
     <button class="pill-btn" data-cat="watch">WATCHES</button>
     <button class="pill-btn" data-cat="premier">PREMIER AUCTIONS</button>
@@ -579,9 +589,10 @@ td.pickc input,th.pickc input{width:16px;height:16px;padding:0;accent-color:var(
   <div class="pills" style="margin-top:8px">
     <button class="pill-btn on" data-pv="active"><span class="pd"></span>IN AUCTION<b id="pillActive">0</b></button>
     <button class="pill-btn" data-pv="waiting"><span class="pd"></span>WAITING<b id="pillWaiting">0</b></button>
+    <button class="pill-btn" id="pillSecs" title="Everything in auction and waiting, cards and watches, grouped by section"><span class="pd"></span>BY SECTION<b id="secsTabCount"></b></button>
   </div>
 
-
+  <div id="pipeLots">
   <div class="card" style="margin-top:14px">
     <div class="card-h"><span id="pipeHead">CARDS</span>
       <span class="hbtns">
@@ -596,6 +607,21 @@ td.pickc input,th.pickc input{width:16px;height:16px;padding:0;accent-color:var(
     <div class="card-b" style="border-top:1px solid var(--line)">
       <div class="pgbar" id="pipePager"></div>
     </div>
+  </div>
+  </div>
+
+  <div id="pipeSecs" class="hidden">
+    <div class="crumb hidden" id="secCrumb">
+      <button class="back" id="secBack" title="Back to all sections">&#8592;</button>
+      <h2 id="secCrumbTitle"></h2>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <div class="card-h"><span id="secHead">SECTIONS</span></div>
+      <div class="card-b" style="padding:0">
+        <div class="tscroll"><table id="secTbl"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+      </div>
+    </div>
+    <p class="note" id="secNote"></p>
   </div>
  </div>
 
@@ -643,22 +669,7 @@ td.pickc input,th.pickc input{width:16px;height:16px;padding:0;accent-color:var(
 </div>
 
 <!-- ============ SECTIONS ============ -->
-<div id="page-secs" class="hidden">
-  <div class="kpis" id="secKpis"></div>
-
-  <div class="crumb hidden" id="secCrumb">
-    <button class="back" id="secBack" title="Back to all sections">&#8592;</button>
-    <h2 id="secCrumbTitle"></h2>
-  </div>
-
-  <div class="card" style="margin-top:16px">
-    <div class="card-h"><span id="secHead">SECTIONS</span></div>
-    <div class="card-b" style="padding:0">
-      <div class="tscroll"><table id="secTbl"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
-    </div>
-  </div>
-  <p class="note" id="secNote"></p>
-</div>
+<!-- now the BY SECTION view inside PIPELINE -->
 
 <!-- ============ BREAKDOWN ============ -->
 <div id="page-break" class="hidden">
@@ -686,7 +697,7 @@ td.pickc input,th.pickc input{width:16px;height:16px;padding:0;accent-color:var(
       </div>
     </div>
   </div>
-  <p class="note" id="brkNote">Reads the whole book once, then groups it here. The filters on the COMPLETED AUCTIONS tab apply.</p>
+  <p class="note" id="brkNote">Reads the whole book once, then groups it here. The filters on the SALES tab apply.</p>
 </div>
 
 <!-- ============ SOLD ÷ EV ============ -->
@@ -780,6 +791,7 @@ td.pickc input,th.pickc input{width:16px;height:16px;padding:0;accent-color:var(
             <button class="colbtn" data-days="365">YEAR</button>
             <button class="colbtn" data-days="0">ALL TIME</button></div></div>
           <div><label>STOCK</label><button class="colbtn" id="rsWaitOnly">ONLY WHAT WE HAVE WAITING</button></div>
+          <div><label>LEAVE OUT A GRADING COMPANY</label><div class="row" id="rsGraders"></div></div>
         </div>
       </div>
     </div>
@@ -800,6 +812,13 @@ td.pickc input,th.pickc input{width:16px;height:16px;padding:0;accent-color:var(
       <div class="card-h"><span>THE SAME SALES, CUT BY <select id="rsCutBy" style="margin-left:10px;padding:5px 8px;font-size:12px"></select></span></div>
       <div class="card-b" style="padding:0">
         <div class="tscroll"><table id="rsCut"><thead></thead><tbody></tbody></table></div>
+      </div>
+    </div>
+
+    <div class="card hidden" style="margin-top:14px" id="rsLiveCard">
+      <div class="card-h"><span id="rsLiveHead">IN AUCTION NOW</span></div>
+      <div class="card-b" style="padding:0">
+        <div class="tscroll"><table id="rsLive"><thead></thead><tbody></tbody></table></div>
       </div>
     </div>
 
@@ -1714,7 +1733,7 @@ function renderKpis(b){
     tile("AVG SOLD",usd(avgSold),"per card sold","gold")
   ].join("");
   $("#mGen").textContent=stamp(b.generated);
-  $("#lotHead").textContent=`COMPLETED AUCTIONS · ${fmt(b.matched)}`+(filtered?` of ${fmt(b.total)}`:"");
+  $("#lotHead").textContent=`SALES · ${fmt(b.matched)}`+(filtered?` of ${fmt(b.total)}`:"");
 }
 
 /* ---------- table ---------- */
@@ -2016,7 +2035,7 @@ async function renderBreak(){
       $("#brkCrumb").classList.add("hidden");
       const list=brkAgg(rows,keyOf).sort((a,b)=>b.sold-a.sold);
       brkTable(list,label,true);
-      $("#brkNote").textContent=`${fmt(rows.length)} cards grouped into ${fmt(list.length)} ${label.toLowerCase()} values. Click a row to break it down by estimated value. Filters from the COMPLETED AUCTIONS tab apply.`;
+      $("#brkNote").textContent=`${fmt(rows.length)} cards grouped into ${fmt(list.length)} ${label.toLowerCase()} values. Click a row to break it down by estimated value. Filters from the SALES tab apply.`;
       return;
     }
 
@@ -2205,7 +2224,7 @@ async function exportXlsx(){
       const basis=[
         `${fmt(rows.length)} completed cards`,
         d.from||d.to ? `sold ${d.from?sheetDay(d.from):"from the start"} to ${d.to?sheetDay(d.to):"today"}` : "every completed auction",
-        countRules(rulesFor("lots")) ? "with the COMPLETED AUCTIONS filter applied" : "no filter applied"
+        countRules(rulesFor("lots")) ? "with the SALES filter applied" : "no filter applied"
       ].join(" · ");
       XLSX.utils.book_append_sheet(wb, rlzSummarySheet(rows, basis), "Sold vs EV");
     }
@@ -2895,8 +2914,23 @@ $$(".pill-btn[data-cat]").forEach(btn=>btn.onclick=()=>{
   loadPipe().then(pCounts);
 });
 
+/* BY SECTION is the same pipeline grouped another way, so it is a third
+   view here rather than a tab of its own. It spans cards and watches, live
+   and waiting, so the category pills and the lot table step aside for it. */
+function pSections(on){
+  P.bySection=on;
+  $("#pillSecs").classList.toggle("on",on);
+  ["#pipeCats","#pipeLots","#pipeKpis"].forEach(id=>$(id).classList.toggle("hidden",on));
+  ["#pipeSecs","#secKpis"].forEach(id=>$(id).classList.toggle("hidden",!on));
+  $$(".pill-btn[data-pv]").forEach(x=>x.classList.toggle("on",!on&&x.dataset.pv===P.view));
+  if(on) loadSections();
+}
+$("#pillSecs").onclick=()=>{ if(!P.bySection) pSections(true); };
+
 $$(".pill-btn[data-pv]").forEach(btn=>btn.onclick=()=>{
-  if(btn.classList.contains("on")) return;
+  /* coming back from BY SECTION always redraws, even onto the view it left */
+  if(P.bySection) pSections(false);
+  else if(btn.classList.contains("on")) return;
   $$(".pill-btn[data-pv]").forEach(x=>x.classList.remove("on")); btn.classList.add("on");
   P.view=btn.dataset.pv; P.page=1; P.sort="";
   if(!P.books[pKey()]) pClear();
@@ -3332,7 +3366,7 @@ $("#pmBack").onclick=()=>{ PM.into=null; $("#pmVsCard").classList.remove("hidden
    Read-only like the rest: it measures and it can hand cards to the listing
    preview, which itself lists nothing. */
 const RS={dim:"player", q:"", min:5, waitOnly:false, sort:"pct", dir:"desc", page:1,
-          into:null, cut:"grade", spage:1, wpage:1, cache:null};
+          into:null, cut:"grade", spage:1, wpage:1, ssort:"SOLD_AT", sdir:"desc", cache:null};
 const RS_BANDS=[
   {k:"$0 – $24",lo:0,hi:25},{k:"$25 – $99",lo:25,hi:100},{k:"$100 – $499",lo:100,hi:500},
   {k:"$500 – $999",lo:500,hi:1000},{k:"$1,000+",lo:1000,hi:Infinity}
@@ -3340,8 +3374,13 @@ const RS_BANDS=[
 const RS_DIMS=[
   {k:"player",t:"PLAYER"},{k:"insert",t:"INSERT"},{k:"set",t:"SET"},{k:"parallel",t:"PARALLEL"},
   {k:"team",t:"TEAM"},{k:"sport",t:"SPORT"},{k:"year",t:"YEAR"},{k:"grade",t:"GRADE"},
-  {k:"grader",t:"GRADER"},{k:"rookie",t:"ROOKIE"},{k:"band",t:"EST. VALUE"}
+  {k:"grader",t:"GRADER"},{k:"rookie",t:"ROOKIE"},{k:"band",t:"EST. VALUE"},
+  /* the cuts the SOLD ÷ EV, BREAKDOWN and PREMIER tabs used to make */
+  {k:"sheetband",t:"EST. VALUE (SHEET BANDS)"},{k:"kind",t:"SPORTS / TCG"},
+  {k:"block",t:"PREMIER BLOCK"},{k:"tag",t:"TAG"}
 ];
+/* a waiting card is in no block yet, so that cut has nothing to count there */
+const RS_NOWAIT={block:1};
 const rsDimTitle=k=>(RS_DIMS.find(d=>d.k===k)||{}).t||k;
 
 /* One reader for both books: a completed sale calls its insert INSERT, a
@@ -3361,6 +3400,14 @@ function rsVal(r,dim){
       return `${g} ${n}`.trim();
     }
     case "rookie":   return (r.IS_ROOKIE===true||r.IS_ROOKIE==="true")?"Rookie":"Not a rookie";
+    case "kind":     return kindOf(r.SPORT);
+    case "tag":      return r.TAG;
+    case "block":    return r.PREMIER_BLOCK&&r.PREMIER_BLOCK!=="standard" ? r.PREMIER_BLOCK : "Standard (not in a block)";
+    /* the three bands the auction sheet uses, so its figures can be read off here */
+    case "sheetband":{
+      const e=numv(r.ESTIMATED_VALUE); if(!e) return "";
+      return RLZ_BANDS.find(b=>e>=b.lo&&e<b.hi).k;
+    }
     case "band":{
       const e=numv(r.ESTIMATED_VALUE); if(!e) return "";
       return RS_BANDS.find(b=>e>=b.lo&&e<b.hi).k;
@@ -3400,22 +3447,27 @@ const rsLabel=v=>{ const s=String(v==null?"":v).trim(); return s||"(none)"; };
 
 /* Sales and waiting cards grouped on one attribute. `base` is the ratio for
    everything in range, so each group can say how far it sits from it. */
-function rsGroup(sales,waiting,dim,base){
+function rsGroup(sales,waiting,dim,base,live){
   const by=new Map();
   const at=r=>{
     const raw=rsVal(r,dim), key=rsKey(raw,dim), name=rsLabel(raw);
     let o=by.get(key);
-    if(!o){ o={key,names:new Map(),n:0,ev:0,sold:0,cost:0,bids:0,last:"",wait:0,waitEv:0}; by.set(key,o); }
+    if(!o){ o={key,names:new Map(),n:0,ev:0,sold:0,cost:0,bids:0,last:"",wait:0,waitEv:0,
+               live:0,liveBid:0,noEv:0,noEvSold:0}; by.set(key,o); }
     o.names.set(name,(o.names.get(name)||0)+1);
     return o;
   };
   sales.forEach(r=>{
-    const e=numv(r.ESTIMATED_VALUE); if(!e) return;
+    const e=numv(r.ESTIMATED_VALUE);
     const o=at(r);
+    /* a sale with no estimate is counted beside the row, never in it: its
+       price has nothing to be divided by */
+    if(!e){ o.noEv++; o.noEvSold+=numv(r.SOLD_PRICE); return; }
     o.n++; o.ev+=e; o.sold+=numv(r.SOLD_PRICE); o.cost+=numv(r.PURCHASE_COST); o.bids+=numv(r.TOTAL_BIDS);
     const d=String(r.SOLD_AT||"").slice(0,10); if(d>o.last) o.last=d;
   });
-  waiting.forEach(r=>{ const o=at(r); o.wait++; o.waitEv+=numv(r.ESTIMATED_VALUE); });
+  if(!RS_NOWAIT[dim]) waiting.forEach(r=>{ const o=at(r); o.wait++; o.waitEv+=numv(r.ESTIMATED_VALUE); });
+  (live||[]).forEach(r=>{ const o=at(r); o.live++; o.liveBid+=numv(r.CURRENT_BID); });
   return [...by.values()].map(o=>{
     /* the row is named by its commonest spelling; the rest are kept to show */
     const names=[...o.names.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(x=>x[0]);
@@ -3432,19 +3484,32 @@ function rsGroup(sales,waiting,dim,base){
 
 /* the sales in range and the waiting cards, read once per book and range */
 function rsData(){
-  const d=dRange(), stamp=`${d.from||""}|${d.to||""}`;
-  const wb=P.books["card:waiting"];
+  const d=dRange();
+  /* Grading companies switched off are left out of everything here: the
+     sales, the figure for all cards, and the waiting and live counts. It is
+     the same switch the SOLD ÷ EV tab kept, so the two cannot disagree. */
+  const ex=rlzExcluded();
+  const stamp=`${d.from||""}|${d.to||""}|${[...ex].sort().join(",")}`;
+  const wb=P.books["card:waiting"], lb=P.books["card:active"];
   const c=RS.cache;
-  if(c&&c.book===S.book&&c.wb===wb&&c.stamp===stamp) return c;
-  const sales=dRangeRows((S.book&&S.book.rows)||[]);
+  if(c&&c.book===S.book&&c.wb===wb&&c.lb===lb&&c.stamp===stamp) return c;
+  const all=(S.book&&S.book.rows)||[];
+  const keep=r=>!ex.size||!ex.has(graderOf(r));
+  const sales=dRangeRows(all).filter(keep);
   let ev=0,sold=0,n=0;
   sales.forEach(r=>{ const e=numv(r.ESTIMATED_VALUE); if(!e) return; ev+=e; sold+=numv(r.SOLD_PRICE); n++; });
-  RS.cache={book:S.book,wb,stamp,sales,waiting:(wb&&wb.rows)||[],n,base:ev?(sold/ev)*100:null,groups:{}};
+  /* every grading company in the book, busiest first, for the switches */
+  const gc=new Map();
+  all.forEach(r=>{ const g=graderOf(r); gc.set(g,(gc.get(g)||0)+1); });
+  RS.cache={book:S.book,wb,lb,stamp,sales,
+    waiting:((wb&&wb.rows)||[]).filter(keep), live:((lb&&lb.rows)||[]).filter(keep),
+    graders:[...gc.entries()].sort((a,b)=>b[1]-a[1]).map(x=>x[0]), ex,
+    n,base:ev?(sold/ev)*100:null,groups:{}};
   return RS.cache;
 }
 function rsGroups(dim){
   const D=rsData();
-  return D.groups[dim]||(D.groups[dim]=rsGroup(D.sales,D.waiting,dim,D.base));
+  return D.groups[dim]||(D.groups[dim]=rsGroup(D.sales,D.waiting,dim,D.base,D.live));
 }
 
 async function loadResearch(){
@@ -3453,6 +3518,7 @@ async function loadResearch(){
   catch(e){ endLoad(job,false); $("#msg").innerHTML='<div class="err">Could not read the book — '+esc(e.message)+'</div>'; return; }
   /* the waiting cards are the other half; without them the sales still read */
   if(PAPI && !P.books["card:waiting"]){ try{ await pBook("card","waiting"); }catch(_){} }
+  if(PAPI && !P.books["card:active"]){ try{ await pBook("card","active"); }catch(_){} }
   renderResearch();
 }
 const renderResearch=()=>RS.into ? renderResearchOne() : renderResearchList();
@@ -3468,6 +3534,7 @@ const RSCOLS=[
   {k:"avg",   t:"AVG SOLD",   usd:true},
   {k:"bpc",   t:"BIDS / CARD",dec:true},
   {k:"last",  t:"LAST SOLD",  date:true},
+  {k:"live",  t:"IN AUCTION", int:true},
   {k:"wait",  t:"WAITING",    int:true, hot:true},
   {k:"waitEv",t:"WAITING EST",usd:true}
 ];
@@ -3475,6 +3542,8 @@ function rsCell(o,c){
   const v=o[c.k];
   if(c.k==="label") return `<td class="wrap">${esc(v)}`+
     (o.also&&o.also.length?` <span class="also" title="also written: ${esc(o.also.join(" · "))}">+${o.also.length}</span>`:"")+`</td>`;
+  if(c.k==="n") return `<td class="num">${v?fmt(v):"—"}`+
+    (o.noEv?` <span class="also" title="${fmt(o.noEv)} more sold for ${usdc(o.noEvSold)} but carry no estimate, so they are left out of every figure on this row">+${fmt(o.noEv)}</span>`:"")+`</td>`;
   if(v===null||v===undefined||v==="") return `<td class="num">—</td>`;
   if(c.date)  return `<td class="num">${sheetDay(v)}</td>`;
   if(c.usd)   return `<td class="num">${v?usdc(v):"—"}</td>`;
@@ -3499,7 +3568,16 @@ function rsSyncControls(){
   if(document.activeElement!==$("#rsMin")) $("#rsMin").value=RS.min;
   if(document.activeElement!==$("#rsQ")) $("#rsQ").value=RS.q;
   $("#rsWaitOnly").classList.toggle("on",RS.waitOnly);
-  $("#rsQ").placeholder="find a "+rsDimTitle(RS.dim).toLowerCase().replace("est. value","value band");
+  $("#rsQ").placeholder="find a "+rsDimTitle(RS.dim).toLowerCase().replace(/est\. value.*/,"value band").replace("sports / tcg","category");
+  /* one switch per grading company; struck through means left out */
+  const D=rsData();
+  $("#rsGraders").innerHTML=D.graders.map(g=>
+    `<button class="colbtn${D.ex.has(g)?" out":""}" data-g="${esc(g)}" title="${D.ex.has(g)?"left out — click to put back":"click to leave out"}">${esc(g)}</button>`).join("");
+  $$("#rsGraders button").forEach(b=>b.onclick=()=>{
+    const set=rlzExcluded(), g=b.dataset.g;
+    if(set.has(g)) set.delete(g); else set.add(g);
+    setRlzExcluded(set); RS.page=1; renderResearch();
+  });
 }
 
 function renderResearchList(){
@@ -3509,7 +3587,9 @@ function renderResearchList(){
   rsSyncControls();
   const D=rsData(), all=rsGroups(RS.dim);
   const min=Math.max(1,Math.floor(numv(RS.min))||1), q=RS.q.trim().toLowerCase();
-  const enough=all.filter(o=>o.n>=min);
+  /* a premier block shows as soon as it exists -- one still on the floor has
+     no sales yet, and one made of watches has no estimates to count */
+  const enough=all.filter(o=>o.n>=min||(RS.dim==="block"&&(o.live||o.noEv)));
   /* the search reads every spelling a row combines, punctuation aside, so
      "cj stroud" finds the row named "C.J. Stroud" */
   const sq=rsSquash(q);
@@ -3554,7 +3634,7 @@ function renderResearchList(){
     `Only sales carrying an estimate are counted. A group with few sales swings on one card, which is what the sales minimum is for. `+
     `WAITING is how many cards of that kind are in the marketplace and not yet listed. Click a row for its sales and its waiting cards. `+
     (enough.some(o=>o.also.length)
-      ? `${fmt(enough.filter(o=>o.also.length).length)} rows combine a label written more than one way — marked +1, +2; hover to see the spellings. Punctuation, spacing and accents are ignored, and for inserts and parallels word order and plurals too. Typos and abbreviations are not guessed at.`
+      ? `IN AUCTION is how many are accepting bids now. ${fmt(enough.filter(o=>o.also.length).length)} rows combine a label written more than one way — marked +1, +2; hover to see the spellings. Punctuation, spacing and accents are ignored, and for inserts and parallels word order and plurals too. Typos and abbreviations are not guessed at.`
       : "");
 }
 
@@ -3572,7 +3652,25 @@ const RSSALE=[
   {k:"_DIFF",t:"VS EV",kind:"signed"},
   {k:"_RATIO",t:"SOLD ÷ EV",kind:"ratio"},
   {k:"TOTAL_BIDS",t:"BIDS",kind:"int"},
-  {k:"SOLD_AT",t:"SOLD",kind:"date"}
+  {k:"SOLD_AT",t:"SOLD ON",kind:"date"}
+];
+/* which of those sort as text; the rest sort as numbers */
+const RS_STEXT={PLAYER_NAME:1,SET_NAME:1,INSERT:1,PARALLEL_NAME:1,GRADING_COMPANY:1,SOLD_AT:1};
+/* the cards of that kind on the floor now */
+const RSLIVE=[
+  {k:"FRONT_SLAB_PICTURE_URL",t:"",kind:"img"},
+  {k:"PLAYER_NAME",t:"PLAYER",kind:"wrap"},
+  {k:"SET_NAME",t:"SET",kind:"wrap"},
+  {k:"INSERT_NAME",t:"INSERT",kind:"wrap"},
+  {k:"GRADING_COMPANY",t:"GRADER"},
+  {k:"GRADE",t:"GRADE"},
+  {k:"PREMIER_BLOCK",t:"BLOCK",kind:"wrap"},
+  {k:"ESTIMATED_VALUE",t:"EST VALUE",kind:"usd"},
+  {k:"CURRENT_BID",t:"CURRENT BID",kind:"usd"},
+  {k:"_RATIO",t:"BID ÷ EV",kind:"ratio"},
+  {k:"TOTAL_BIDS",t:"BIDS",kind:"int"},
+  {k:"END_AT",t:"CLOSES",kind:"date"},
+  {k:"HOURS_LEFT",t:"HRS LEFT",kind:"hrs"}
 ];
 /* ... and the cards of that kind still waiting */
 const RSWAIT=[
@@ -3593,8 +3691,10 @@ function renderResearchOne(){
   const D=rsData(), g=rsGroups(RS.dim).find(o=>o.key===RS.into);
   if(!g){ RS.into=null; renderResearchList(); return; }
   const title=rsDimTitle(RS.dim);
-  const sales=D.sales.filter(r=>rsKey(rsVal(r,RS.dim),RS.dim)===g.key&&numv(r.ESTIMATED_VALUE));
-  const waiting=D.waiting.filter(r=>rsKey(rsVal(r,RS.dim),RS.dim)===g.key);
+  const mine=r=>rsKey(rsVal(r,RS.dim),RS.dim)===g.key;
+  const sales=D.sales.filter(mine);
+  const waiting=RS_NOWAIT[RS.dim] ? [] : D.waiting.filter(mine);
+  const live=D.live.filter(mine);
 
   $("#rsList").classList.add("hidden");
   $("#rsOne").classList.remove("hidden");
@@ -3610,18 +3710,31 @@ function renderResearchOne(){
     tile("AVG SOLD",g.avg===null?"—":usd(g.avg),"per card"),
     tile("BIDS / CARD",g.bpc===null?"—":g.bpc.toFixed(1),"how hard they were fought over"),
     tile("WAITING",fmt(g.wait),g.wait?`${usd(g.waitEv)} of estimate, not listed`:"none in the queue","gold")
-  ].join("");
+  ].concat(g.live?[tile("IN AUCTION",fmt(g.live),`${usd(g.liveBid)} bid so far`,"good")]:[]).join("");
 
   /* the same group cut a second way: a player by grade, an insert by player */
   const cutSel=$("#rsCutBy");
   cutSel.innerHTML=RS_DIMS.filter(d=>d.k!==RS.dim).map(d=>`<option value="${d.k}">${d.t}</option>`).join("");
   cutSel.value=RS.cut;
-  const cut=rsSort(rsGroup(sales,waiting,RS.cut,D.base).filter(o=>o.n),"n","desc");
+  const cut=rsSort(rsGroup(sales,waiting,RS.cut,D.base,live).filter(o=>o.n||o.noEv),"n","desc");
   const CUTCOLS=RSCOLS.filter(c=>c.k!=="waitEv"&&c.k!=="margin");
   $("#rsCut thead").innerHTML="<tr>"+CUTCOLS.map(c=>`<th>${esc(c.k==="label"?rsDimTitle(RS.cut):c.t)}</th>`).join("")+"</tr>";
   $("#rsCut tbody").innerHTML=cut.length
     ? cut.slice(0,200).map(o=>"<tr>"+CUTCOLS.map(c=>rsCell(o,c)).join("")+"</tr>").join("")
     : `<tr><td colspan="${CUTCOLS.length}" style="padding:24px;text-align:center">No sales to cut.</td></tr>`;
+
+  /* what is on the floor now: the current bid against the estimate, soonest
+     to close first -- a ratio that climbs until the hammer */
+  $("#rsLiveCard").classList.toggle("hidden",!live.length);
+  if(live.length){
+    live.sort((a,b)=>(Date.parse(a.END_AT)||Infinity)-(Date.parse(b.END_AT)||Infinity));
+    $("#rsLiveHead").textContent=`IN AUCTION NOW · ${fmt(live.length)}`;
+    $("#rsLive thead").innerHTML="<tr>"+RSLIVE.map(c=>`<th>${esc(c.t)}</th>`).join("")+"</tr>";
+    $("#rsLive tbody").innerHTML=live.slice(0,300).map(r=>{
+      const ev=numv(r.ESTIMATED_VALUE), row=Object.assign({},r,{_RATIO:ev?(numv(r.CURRENT_BID)/ev)*100:null});
+      return "<tr>"+RSLIVE.map(c=>c.kind==="ratio"?cell(row,c):pCell(row,c)).join("")+"</tr>";
+    }).join("");
+  }
 
   /* waiting cards of this kind, dearest first */
   waiting.sort((a,b)=>numv(b.ESTIMATED_VALUE)-numv(a.ESTIMATED_VALUE));
@@ -3638,20 +3751,38 @@ function renderResearchOne(){
     : `<tr><td colspan="${RSWAIT.length}" style="padding:24px;text-align:center">None of these are waiting to be listed.</td></tr>`;
   pager($("#rsWaitPager"),RS.wpage,wpages,waiting.length,pg=>{ RS.wpage=pg; renderResearchOne(); });
 
+  /* every sale, the ones with no estimate included -- they read a price and
+     no ratio. Any heading sorts; VS EV ascending is the biggest miss first. */
+  const sKey=RS.ssort, sDir=RS.sdir==="asc"?1:-1;
   const list=sales.map(r=>{
     const got=numv(r.SOLD_PRICE), ev=numv(r.ESTIMATED_VALUE);
-    return Object.assign({},r,{_DIFF:got-ev,_RATIO:(got/ev)*100});
-  }).sort((a,b)=>String(b.SOLD_AT||"").localeCompare(String(a.SOLD_AT||"")));
+    return Object.assign({},r,{_DIFF:ev?got-ev:null,_RATIO:ev?(got/ev)*100:null});
+  }).sort((a,b)=>{
+    const x=a[sKey], y=b[sKey];
+    const ex=x===null||x===undefined||x==="", ey=y===null||y===undefined||y==="";
+    if(ex||ey) return ex===ey?0:ex?1:-1;
+    return (RS_STEXT[sKey] ? String(x).localeCompare(String(y)) : numv(x)-numv(y))*sDir;
+  });
   const spages=Math.max(1,Math.ceil(list.length/100));
   if(RS.spage>spages) RS.spage=spages;
   $("#rsSalesHead").textContent=`SALES · ${fmt(list.length)}`;
-  $("#rsSales thead").innerHTML="<tr>"+RSSALE.map(c=>`<th>${esc(c.t)}</th>`).join("")+"</tr>";
+  $("#rsSales thead").innerHTML="<tr>"+RSSALE.map(c=>{
+    if(c.kind==="img") return "<th></th>";
+    const on=RS.ssort===c.k;
+    return `<th data-sk="${c.k}">${esc(c.t)}${on?`<span class="ar">${RS.sdir==="asc"?"▲":"▼"}</span>`:""}</th>`;
+  }).join("")+"</tr>";
+  $$("#rsSales th[data-sk]").forEach(th=>th.onclick=()=>{
+    const k=th.dataset.sk;
+    if(RS.ssort===k) RS.sdir=RS.sdir==="asc"?"desc":"asc";
+    else { RS.ssort=k; RS.sdir=(RS_STEXT[k]&&k!=="SOLD_AT")||k==="_DIFF"?"asc":"desc"; }
+    RS.spage=1; renderResearchOne();
+  });
   $("#rsSales tbody").innerHTML=list.slice((RS.spage-1)*100,RS.spage*100)
     .map(r=>"<tr>"+RSSALE.map(c=>cell(r,c)).join("")+"</tr>").join("");
   pager($("#rsSalesPager"),RS.spage,spages,list.length,pg=>{ RS.spage=pg; renderResearchOne(); });
 
   $("#rsNote").textContent=
-    "Sales are the most recent first and follow the dates chosen on the list. Adding waiting cards to the listing preview only puts them on that preview — nothing is listed.";
+    "Sales open most recent first and follow the dates chosen on the list; click a heading to sort, and VS EV to put the biggest miss on top. Adding waiting cards to the listing preview only puts them on that preview — nothing is listed.";
 }
 
 /* Hand waiting cards to the listing preview: add them to the pick, go to the
@@ -3660,6 +3791,7 @@ function renderResearchOne(){
 function rsPickWaiting(rows){
   rows.forEach(r=>{ const id=pickId(r); if(id) LIST.sel.set(id,r); });
   if(!LIST.sel.size) return;
+  if(P.bySection) pSections(false);
   P.cat="card"; P.view="waiting"; P.page=1; P.sort="";
   $$(".pill-btn[data-cat]").forEach(x=>x.classList.toggle("on",x.dataset.cat==="card"));
   $$(".pill-btn[data-pv]").forEach(x=>x.classList.toggle("on",x.dataset.pv==="waiting"));
@@ -3860,7 +3992,7 @@ function renderRlz(){
 
   const fixed=rows.filter(r=>r.EV_WAS!==undefined).length;
   $("#rzNote").textContent =
-    (fixed?`${fmt(fixed)} of these cards use the estimate re-done in the auction sheet rather than the warehouse's${EVFIX_AS_OF?", as it stood on "+EVFIX_AS_OF:""} — on COMPLETED AUCTIONS those cells carry a dotted underline, and hovering one shows what the warehouse had. `:"")+
+    (fixed?`${fmt(fixed)} of these cards use the estimate re-done in the auction sheet rather than the warehouse's${EVFIX_AS_OF?", as it stood on "+EVFIX_AS_OF:""} — on SALES those cells carry a dotted underline, and hovering one shows what the warehouse had. `:"")+
     "Sold ÷ EV is the money, not the lots: every dollar of estimate counts the same, so one $7,000 card moves the figure more than one $10 card. "+
     (all.noEv ? `${fmt(all.noEv)} cards in this range carry no estimate and are left out of every figure above.` : "");
 }
@@ -4049,17 +4181,15 @@ $$(".tab[data-page]").forEach(b=>b.onclick=()=>{
   const pg=b.dataset.page; currentPage=pg;
   $("#page-lots").classList.toggle("hidden",pg!=="lots");
   $("#page-break").classList.toggle("hidden",pg!=="break");
-  $("#page-secs").classList.toggle("hidden",pg!=="secs");
   $("#page-rlz").classList.toggle("hidden",pg!=="rlz");
   $("#page-prem").classList.toggle("hidden",pg!=="prem");
   $("#page-rs").classList.toggle("hidden",pg!=="rs");
   $("#page-pipe").classList.toggle("hidden",pg!=="pipe");
   if(pg==="break") renderBreak();
-  if(pg==="secs") loadSections();
   if(pg==="rlz") loadRlz();
   if(pg==="prem") loadPrem();
   if(pg==="rs") loadResearch();
-  if(pg==="pipe"){ loadPipe().then(pCounts); }
+  if(pg==="pipe"){ loadPipe().then(pCounts); if(P.bySection) loadSections(); }
 });
 
 /* ---------- wiring ---------- */
@@ -4076,7 +4206,7 @@ $("#lotFilt").onclick=async e=>{
   const job=startLoad("lots:book","Reading the whole book to filter it");
   try{ await ensureBook(); endLoad(job); }
   catch(err){ endLoad(job,false); $("#msg").innerHTML='<div class="err">Could not read the book — '+esc(err.message)+'</div>'; return; }
-  openFilterPanel("lots","COMPLETED AUCTIONS",()=>{
+  openFilterPanel("lots","SALES",()=>{
     S.page=1; load();
     if(currentPage==="break") renderBreak();
   });
@@ -4087,8 +4217,7 @@ $("#reload").onclick=async()=>{
   btn.disabled=true; btn.textContent="REFRESHING…";
   try{
     S.book=null; P.books={}; SEC.rows=null;
-    if(currentPage==="pipe"){ await loadPipe(); pCounts(); }
-    else if(currentPage==="secs"){ await loadSections(); }
+    if(currentPage==="pipe"){ await loadPipe(); pCounts(); if(P.bySection) await loadSections(); }
     else if(currentPage==="rlz"){ await loadRlz(); }
     else if(currentPage==="prem"){ await loadPrem(); }
     else if(currentPage==="rs"){ await loadResearch(); }
