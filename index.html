@@ -504,6 +504,7 @@ td.pickc input,th.pickc input{width:16px;height:16px;padding:0;accent-color:var(
 #rsTbl th:nth-child(2),#rsTbl td:nth-child(2),#rsCut th:nth-child(2),#rsCut td:nth-child(2){text-align:right}
 #rsTbl td.wrap,#rsCut td.wrap,#rsWait td.wrap,#rsSales td.wrap{white-space:normal;min-width:170px;max-width:330px}
 #rsTbl tbody tr:hover td{background:var(--panel-2)}
+.also{display:inline-block;border:1px solid var(--line);border-radius:5px;padding:0 5px;font-size:10.5px;opacity:.7;margin-left:6px;cursor:help;white-space:nowrap}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
@@ -3367,8 +3368,34 @@ function rsVal(r,dim){
   }
   return "";
 }
-/* "Crown Zenith" and "crown zenith " are one insert */
-const rsKey=v=>String(v==null?"":v).trim().toLowerCase();
+/* Labels are typed by hand, so one insert turns up as "Kaboom Horizontal" and
+   "Kaboom! Horizontal", one player as "C.J. Stroud" and "CJ Stroud", one
+   parallel as "Red/White/Blue Prizm" and "Red White Blue Prizm". Grouping on
+   the label as written splits one record across several rows, so the key
+   ignores what does not change the meaning: case, accents, punctuation and
+   spacing. Inserts and parallels also ignore word order and a plural s
+   ("Printing Plate Black" / "Black Printing Plates"). Names do not -- a
+   reordered or trimmed name can turn two people into one.
+
+   It stops short of guessing at typos and abbreviations: "Nikola Jokic" and
+   "Nikola Jovic" are one letter apart and two players, "Charizard EX" and
+   "Charizard GX" two cards. Each row says which spellings it combined. */
+const RS_TEXT={player:1,insert:1,set:1,parallel:1,team:1};
+function rsKey(v,dim){
+  let s=String(v==null?"":v).trim().toLowerCase();
+  if(!RS_TEXT[dim]) return s;
+  s=s.normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  const loose=dim==="insert"||dim==="parallel";
+  /* joiners separate words. A full stop does too in an insert ("Chr.DP Auto");
+     in a name it marks an initial ("C.J."), so there it just goes. */
+  s=s.replace(loose?/[-\/_&+.]+/g:/[-\/_&+]+/g," ").replace(/[^a-z0-9 ]+/g,"").replace(/\s+/g," ").trim();
+  if(!loose) return s;
+  return s.split(" ")
+    .map(w=>w.length>4&&/[^s]s$/.test(w) ? w.replace(/(ch|sh|x)es$/,"$1").replace(/s$/,"") : w)
+    .sort().join(" ");
+}
+/* for the search box: what was typed against a label, punctuation aside */
+const rsSquash=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"");
 const rsLabel=v=>{ const s=String(v==null?"":v).trim(); return s||"(none)"; };
 
 /* Sales and waiting cards grouped on one attribute. `base` is the ratio for
@@ -3376,9 +3403,10 @@ const rsLabel=v=>{ const s=String(v==null?"":v).trim(); return s||"(none)"; };
 function rsGroup(sales,waiting,dim,base){
   const by=new Map();
   const at=r=>{
-    const raw=rsVal(r,dim), key=rsKey(raw);
+    const raw=rsVal(r,dim), key=rsKey(raw,dim), name=rsLabel(raw);
     let o=by.get(key);
-    if(!o){ o={key,label:rsLabel(raw),n:0,ev:0,sold:0,cost:0,bids:0,last:"",wait:0,waitEv:0}; by.set(key,o); }
+    if(!o){ o={key,names:new Map(),n:0,ev:0,sold:0,cost:0,bids:0,last:"",wait:0,waitEv:0}; by.set(key,o); }
+    o.names.set(name,(o.names.get(name)||0)+1);
     return o;
   };
   sales.forEach(r=>{
@@ -3388,13 +3416,18 @@ function rsGroup(sales,waiting,dim,base){
     const d=String(r.SOLD_AT||"").slice(0,10); if(d>o.last) o.last=d;
   });
   waiting.forEach(r=>{ const o=at(r); o.wait++; o.waitEv+=numv(r.ESTIMATED_VALUE); });
-  return [...by.values()].map(o=>Object.assign(o,{
+  return [...by.values()].map(o=>{
+    /* the row is named by its commonest spelling; the rest are kept to show */
+    const names=[...o.names.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(x=>x[0]);
+    return Object.assign(o,{
+    label:  names[0], also: names.slice(1),
     pct:    o.ev   ? (o.sold/o.ev)*100 : null,
     vs:     o.ev&&base!==null ? (o.sold/o.ev)*100-base : null,
     margin: o.sold ? ((o.sold-o.cost)/o.sold)*100 : null,
     avg:    o.n    ? o.sold/o.n : null,
     bpc:    o.n    ? o.bids/o.n : null
-  }));
+    });
+  });
 }
 
 /* the sales in range and the waiting cards, read once per book and range */
@@ -3440,7 +3473,8 @@ const RSCOLS=[
 ];
 function rsCell(o,c){
   const v=o[c.k];
-  if(c.k==="label") return `<td class="wrap">${esc(v)}</td>`;
+  if(c.k==="label") return `<td class="wrap">${esc(v)}`+
+    (o.also&&o.also.length?` <span class="also" title="also written: ${esc(o.also.join(" · "))}">+${o.also.length}</span>`:"")+`</td>`;
   if(v===null||v===undefined||v==="") return `<td class="num">—</td>`;
   if(c.date)  return `<td class="num">${sheetDay(v)}</td>`;
   if(c.usd)   return `<td class="num">${v?usdc(v):"—"}</td>`;
@@ -3476,7 +3510,11 @@ function renderResearchList(){
   const D=rsData(), all=rsGroups(RS.dim);
   const min=Math.max(1,Math.floor(numv(RS.min))||1), q=RS.q.trim().toLowerCase();
   const enough=all.filter(o=>o.n>=min);
-  const rows=rsSort(enough.filter(o=>(!q||o.label.toLowerCase().includes(q))&&(!RS.waitOnly||o.wait>0)),RS.sort,RS.dir);
+  /* the search reads every spelling a row combines, punctuation aside, so
+     "cj stroud" finds the row named "C.J. Stroud" */
+  const sq=rsSquash(q);
+  const hit=o=>!sq||rsSquash(o.label).includes(sq)||o.also.some(a=>rsSquash(a).includes(sq));
+  const rows=rsSort(enough.filter(o=>hit(o)&&(!RS.waitOnly||o.wait>0)),RS.sort,RS.dir);
   const title=rsDimTitle(RS.dim);
   const d=dRange();
   const span=d.from||d.to ? `${d.from?sheetDay(d.from):"the start"} to ${d.to?sheetDay(d.to):"today"}` : "every completed auction";
@@ -3514,7 +3552,10 @@ function renderResearchList(){
   $("#rsNote").textContent=
     `Each row is every sale of that ${title.toLowerCase()} in the dates chosen. SOLD ÷ EV is what they sold for against what they were estimated at; VS ALL CARDS is how far that sits from the figure for everything. `+
     `Only sales carrying an estimate are counted. A group with few sales swings on one card, which is what the sales minimum is for. `+
-    `WAITING is how many cards of that kind are in the marketplace and not yet listed. Click a row for its sales and its waiting cards.`;
+    `WAITING is how many cards of that kind are in the marketplace and not yet listed. Click a row for its sales and its waiting cards. `+
+    (enough.some(o=>o.also.length)
+      ? `${fmt(enough.filter(o=>o.also.length).length)} rows combine a label written more than one way — marked +1, +2; hover to see the spellings. Punctuation, spacing and accents are ignored, and for inserts and parallels word order and plurals too. Typos and abbreviations are not guessed at.`
+      : "");
 }
 
 /* the sales of one group, most recent first */
@@ -3552,13 +3593,14 @@ function renderResearchOne(){
   const D=rsData(), g=rsGroups(RS.dim).find(o=>o.key===RS.into);
   if(!g){ RS.into=null; renderResearchList(); return; }
   const title=rsDimTitle(RS.dim);
-  const sales=D.sales.filter(r=>rsKey(rsVal(r,RS.dim))===g.key&&numv(r.ESTIMATED_VALUE));
-  const waiting=D.waiting.filter(r=>rsKey(rsVal(r,RS.dim))===g.key);
+  const sales=D.sales.filter(r=>rsKey(rsVal(r,RS.dim),RS.dim)===g.key&&numv(r.ESTIMATED_VALUE));
+  const waiting=D.waiting.filter(r=>rsKey(rsVal(r,RS.dim),RS.dim)===g.key);
 
   $("#rsList").classList.add("hidden");
   $("#rsOne").classList.remove("hidden");
   $("#rsCrumb").classList.remove("hidden");
-  $("#rsCrumbTitle").innerHTML=`${esc(g.label)} <span class="q">${esc(title)}</span>`;
+  const alsoTxt=g.also.length ? ` · ALSO WRITTEN ${g.also.slice(0,4).map(a=>`"${a}"`).join(", ")}${g.also.length>4?` +${g.also.length-4} more`:""}` : "";
+  $("#rsCrumbTitle").innerHTML=`${esc(g.label)} <span class="q">${esc(title+alsoTxt)}</span>`;
 
   const tile=(k,v,s,cls)=>`<div class="kpi ${cls||""}"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s||""}</div></div>`;
   $("#rsKpis").innerHTML=[
