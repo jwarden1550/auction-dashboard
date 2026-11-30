@@ -44,10 +44,6 @@ h1 .g{color:var(--green)}
 .tab .count{color:var(--text);margin-left:8px}
 .tab.on .count{color:var(--green)}
 .tabtools{display:flex;gap:8px;padding-bottom:8px;align-items:center;flex-wrap:wrap}
-.oldtabs{margin-left:16px;padding-left:14px;border-left:1px solid var(--line);opacity:.5;white-space:nowrap}
-.oldtabs:hover,.oldtabs:focus-within{opacity:1}
-.oldlab{font-size:10.5px;letter-spacing:1.5px;margin-right:2px}
-.tab.old{font-size:11.5px;padding:12px 9px;letter-spacing:1.5px}
 .pulled{color:var(--muted);opacity:.62;font-size:11px;letter-spacing:.6px;white-space:nowrap;margin-right:4px}
 
 .card{border:1px solid var(--line);border-radius:10px;background:var(--panel)}
@@ -528,14 +524,6 @@ td.pickc input,th.pickc input{width:16px;height:16px;padding:0;accent-color:var(
     <button class="tab on" data-page="lots">SALES</button>
     <button class="tab" data-page="pipe">PIPELINE <span class="count" id="pipeTabCount"></span></button>
     <button class="tab" data-page="rs">RESEARCH</button>
-    <!-- The three views RESEARCH took over. Still reachable so its figures can
-         be checked against them; to be removed once that is confirmed. -->
-    <span class="oldtabs" title="The views RESEARCH replaced. Kept for now to compare against; they will be removed.">
-      <span class="oldlab">PREVIOUS VIEWS</span>
-      <button class="tab old" data-page="break">BREAKDOWN</button>
-      <button class="tab old" data-page="rlz">SOLD ÷ EV</button>
-      <button class="tab old" data-page="prem">PREMIER <span class="count" id="premTabCount"></span></button>
-    </span>
   </div>
   <div class="tabtools">
     <span class="pulled" id="mGen" title="These views are cached briefly, so this is when the data itself was read"></span>
@@ -669,103 +657,6 @@ td.pickc input,th.pickc input{width:16px;height:16px;padding:0;accent-color:var(
 </div>
 
 <!-- ============ SECTIONS ============ -->
-<!-- now the BY SECTION view inside PIPELINE -->
-
-<!-- ============ BREAKDOWN ============ -->
-<div id="page-break" class="hidden">
-  <div class="crumb hidden" id="brkCrumb">
-    <button class="back" id="brkBack" title="Back to all groups">&#8592;</button>
-    <h2 id="brkCrumbTitle"></h2>
-  </div>
-
-  <div class="card" style="margin-top:16px">
-    <div class="card-h">
-      <span>TOTALS BY</span>
-      <select id="grpBy" style="background:var(--panel-2);border:1px solid var(--line);color:var(--text);font-family:var(--mono);font-size:12px;padding:5px 8px;margin-left:10px">
-        <option value="SPORT">SPORT</option>
-        <option value="GRADE">GRADE</option>
-        <option value="AUCTION_STATUS">STATUS</option>
-        <option value="TAG">TAG</option>
-        <option value="SET_NAME">SET</option>
-        <option value="PREMIER_BLOCK">BLOCK</option>
-        <option value="GRADING_COMPANY">GRADER</option>
-      </select>
-    </div>
-    <div class="card-b" style="padding:0">
-      <div class="tscroll">
-        <table id="brkTbl"><thead></thead><tbody></tbody><tfoot></tfoot></table>
-      </div>
-    </div>
-  </div>
-  <p class="note" id="brkNote">Reads the whole book once, then groups it here. The filters on the SALES tab apply.</p>
-</div>
-
-<!-- ============ SOLD ÷ EV ============ -->
-<div id="page-rlz" class="hidden">
-  <div class="kpis" id="rzKpis"></div>
-
-  <div class="card" style="margin-top:16px">
-    <div class="card-h"><span id="rzHead">SOLD ÷ EV</span>
-      <span class="hbtns">
-        <span class="drange">SOLD
-          <input type="date" id="rzFrom" title="sold on or after this day">
-          <span class="dto">to</span>
-          <input type="date" id="rzTo" title="sold on or before this day">
-          <button class="dclear" id="rzClear" title="clear the dates">&times;</button>
-        </span>
-      </span></div>
-    <div class="card-b" style="padding:0">
-      <div class="tscroll"><table id="rzGrader"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
-    </div>
-  </div>
-
-  <div class="card" style="margin-top:14px">
-    <div class="card-h"><span>BY PRICE RANGE</span></div>
-    <div class="card-b" style="padding:0">
-      <div class="tscroll"><table id="rzBand"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
-    </div>
-  </div>
-
-  <div class="card" style="margin-top:14px">
-    <div class="card-h"><span>BY CATEGORY</span></div>
-    <div class="card-b" style="padding:0">
-      <div class="tscroll"><table id="rzKind"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
-    </div>
-  </div>
-
-  <div class="card" style="margin-top:14px">
-    <div class="card-h"><span>BY SPORT</span></div>
-    <div class="card-b" style="padding:0">
-      <div class="tscroll"><table id="rzSport"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
-    </div>
-  </div>
-  <p class="note" id="rzNote"></p>
-</div>
-
-<div id="page-prem" class="hidden">
-  <div class="kpis" id="pmKpis"></div>
-
-  <div class="crumb hidden" id="pmCrumb">
-    <button class="back" id="pmBack" title="Back to all blocks">&#8592;</button>
-    <h2 id="pmCrumbTitle"></h2>
-  </div>
-
-  <div class="card" style="margin-top:16px">
-    <div class="card-h"><span id="pmHead">PREMIER BLOCKS</span></div>
-    <div class="card-b" style="padding:0">
-      <div class="tscroll"><table id="pmTbl"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
-    </div>
-  </div>
-
-  <div class="card" style="margin-top:14px" id="pmVsCard">
-    <div class="card-h"><span>PREMIER vs STANDARD</span></div>
-    <div class="card-b" style="padding:0">
-      <div class="tscroll"><table id="pmVs"><thead></thead><tbody></tbody></table></div>
-    </div>
-  </div>
-  <p class="note" id="pmNote"></p>
-</div>
-
 <!-- ============ RESEARCH ============ -->
 <div id="page-rs" class="hidden">
   <div class="crumb hidden" id="rsCrumb">
@@ -1638,8 +1529,8 @@ function newestSale(rows){
 /* the boxes, the chip and the button state all say the same thing */
 function syncDRange(){
   const d=dRange(), f=$("#fFrom"), t=$("#fTo"), wrap=$(".drange"), x=$("#fDclear");
-  /* the SOLD ÷ EV tab's boxes are the same range, so they show it too */
-  [["#rzFrom",d.from],["#rzTo",d.to]].forEach(([id,v])=>{
+  /* the RESEARCH tab's boxes are the same range, so they show it too */
+  [["#rsFrom",d.from],["#rsTo",d.to]].forEach(([id,v])=>{
     const el=$(id); if(el && document.activeElement!==el) el.value=v||"";
   });
   if(!f) return;
@@ -1958,103 +1849,6 @@ async function allRows(){
 }
 
 const numv=v=>{const n=parseFloat(String(v==null?"":v).replace(/[$,\s]/g,""));return isNaN(n)?0:n;};
-
-/* Clicking a group drills into estimated-value bands within it. Everything is
-   already in the browser from allRows(), so this needs no extra query. */
-const EV_BANDS=[
-  {k:"$0 – $24",     lo:0,   hi:25},
-  {k:"$25 – $99",    lo:25,  hi:100},
-  {k:"$100 – $499",  lo:100, hi:500},
-  {k:"$500 or more", lo:500, hi:Infinity}
-];
-const bandOf=v=>{
-  if(v===null||v===undefined||v==="") return "(no est value)";
-  const n=numv(v);
-  const b=EV_BANDS.find(x=>n>=x.lo&&n<x.hi);
-  return b?b.k:EV_BANDS[0].k;
-};
-let BRK={value:null};   // the group being drilled into, or null
-
-/* one row of totals for a set of lots */
-function brkAgg(rows,keyOf){
-  const g=new Map();
-  rows.forEach(r=>{
-    const k=keyOf(r);
-    let o=g.get(k);
-    if(!o){ o={k,lots:0,cost:0,sold:0,soldCount:0,costOfSold:0,bids:0}; g.set(k,o); }
-    o.lots++; o.cost+=numv(r.PURCHASE_COST); o.bids+=numv(r.TOTAL_BIDS);
-    const sp=numv(r.SOLD_PRICE);
-    if(sp){ o.sold+=sp; o.soldCount++; o.costOfSold+=numv(r.PURCHASE_COST); }
-  });
-  return [...g.values()].map(o=>({...o,
-    profit:o.sold-o.costOfSold,
-    margin:o.sold?((o.sold-o.costOfSold)/o.sold)*100:null,
-    avg:o.soldCount?o.sold/o.soldCount:0
-  }));
-}
-
-function brkTable(list,firstHeader,clickable){
-  const head=["","CARDS","SOLD #","COST","SOLD","PROFIT","MARGIN","AVG SOLD","BIDS"];
-  $("#brkTbl thead").innerHTML="<tr>"+head.map((h,i)=>
-    `<th${i?' style="text-align:right"':""}>${h||esc(firstHeader)}</th>`).join("")+"</tr>";
-  $("#brkTbl tbody").innerHTML=list.map(o=>`<tr${clickable?` data-k="${esc(o.k)}" style="cursor:pointer"`:""}>
-      ${firstHeader==="SPORT"?sportCell(o.k).replace("<td>","<td class=\"wrap\">"):`<td class="wrap">${esc(o.k)}</td>`}
-      <td class="num">${fmt(o.lots)}</td>
-      <td class="num">${fmt(o.soldCount)}</td>
-      <td class="num">${usd(o.cost)}</td>
-      <td class="num">${usd(o.sold)}</td>
-      <td class="num ${o.profit>=0?"pos":"neg"}">${usd(o.profit)}</td>
-      <td class="num ${o.margin>=0?"pos":"neg"}">${pct(o.margin)}</td>
-      <td class="num">${usd(o.avg)}</td>
-      <td class="num">${fmt(o.bids)}</td></tr>`).join("");
-  const T=list.reduce((a,o)=>({lots:a.lots+o.lots,soldCount:a.soldCount+o.soldCount,cost:a.cost+o.cost,
-    sold:a.sold+o.sold,costOfSold:a.costOfSold+o.costOfSold,bids:a.bids+o.bids}),
-    {lots:0,soldCount:0,cost:0,sold:0,costOfSold:0,bids:0});
-  const tp=T.sold-T.costOfSold, tm=T.sold?(tp/T.sold)*100:null;
-  $("#brkTbl tfoot").innerHTML=`<tr style="border-top:2px solid var(--line)">
-    <td><b>TOTAL</b></td><td class="num"><b>${fmt(T.lots)}</b></td><td class="num"><b>${fmt(T.soldCount)}</b></td>
-    <td class="num"><b>${usd(T.cost)}</b></td><td class="num"><b>${usd(T.sold)}</b></td>
-    <td class="num ${tp>=0?"pos":"neg"}"><b>${usd(tp)}</b></td>
-    <td class="num ${tm>=0?"pos":"neg"}"><b>${pct(tm)}</b></td>
-    <td class="num">&mdash;</td><td class="num"><b>${fmt(T.bids)}</b></td></tr>`;
-  if(clickable){
-    $$("#brkTbl tbody tr[data-k]").forEach(tr=>tr.onclick=()=>{ BRK.value=tr.dataset.k; renderBreak(); });
-  }
-}
-
-async function renderBreak(){
-  const col=$("#grpBy").value;
-  const label=col.replace(/_/g," ");
-  const job=startLoad("breakdown","Grouping the book");
-  try{
-    const rows=await allRows();
-    endLoad(job);
-    const keyOf=r=>r[col]==null||r[col]===""?"\u2014":String(r[col]);
-
-    if(BRK.value===null){
-      $("#brkCrumb").classList.add("hidden");
-      const list=brkAgg(rows,keyOf).sort((a,b)=>b.sold-a.sold);
-      brkTable(list,label,true);
-      $("#brkNote").textContent=`${fmt(rows.length)} cards grouped into ${fmt(list.length)} ${label.toLowerCase()} values. Click a row to break it down by estimated value. Filters from the SALES tab apply.`;
-      return;
-    }
-
-    /* drilled in: the same totals, bucketed by estimated value */
-    const subset=rows.filter(r=>keyOf(r)===BRK.value);
-    $("#brkCrumb").classList.remove("hidden");
-    $("#brkCrumbTitle").innerHTML=`${esc(BRK.value)} <span class="q">${label} &middot; ${fmt(subset.length)} CARDS</span>`;
-    const byBand=brkAgg(subset,r=>bandOf(r.ESTIMATED_VALUE));
-    const order=EV_BANDS.map(b=>b.k).concat("(no est value)");
-    const list=order.map(k=>byBand.find(o=>o.k===k)
-      ||{k,lots:0,cost:0,sold:0,soldCount:0,costOfSold:0,bids:0,profit:0,margin:null,avg:0})
-      .filter(o=>o.lots>0||o.k!=="(no est value)");
-    brkTable(list,"EST VALUE",false);
-    $("#brkNote").textContent=`${fmt(subset.length)} ${BRK.value} cards by estimated value. Bands are the card's estimated value, not what it sold for.`;
-  }catch(e){
-    endLoad(job,false);
-    $("#msg").innerHTML='<div class="err">Could not build the breakdown &mdash; '+esc(e.message)+'</div>';
-  }
-}
 
 /* ---------- CSV ---------- */
 /* Both tabs export what the filter has left, not the page on screen. */
@@ -3109,246 +2903,6 @@ function renderSectionLots(){
 }
 $("#secBack").onclick=()=>{ SEC.into=null; renderSectionList(); };
 
-/* ---------- PREMIER ----------
-   A premier block is a curated sale: a set of lots run together under one
-   name, on their own tab of the public marketplace. auction.PREMIER_BLOCK
-   carries that name, or reads 'standard' for a lot that was never in one, so
-   a block is a group-by on that column -- the completed book for the sales
-   that have closed, the live pipeline for the one on the floor.
-
-   /marketplace?tab=premier_auctions lists every seller's premier lots.
-   Everything here is this account's alone, like every other tab. */
-/* lsort/ldir order the cards inside a block. They open on the biggest miss:
-   the card that fell furthest short of its estimate, in dollars, on top. */
-const PM={into:null, sort:"last", dir:"desc", lsort:"_DIFF", ldir:"asc"};
-const pmBlock=r=>String(r.PREMIER_BLOCK||"standard");
-const isPremier=r=>pmBlock(r)!=="standard";
-
-const PMCOLS=[
-  {k:"k",      t:"BLOCK"},
-  {k:"live",   t:"LIVE",      num:true},
-  {k:"lots",   t:"CARDS",     num:true},
-  {k:"cost",   t:"COST",      num:true, usd:true},
-  {k:"ev",     t:"EST VALUE", num:true, usd:true},
-  {k:"sold",   t:"SOLD",      num:true, usd:true},
-  {k:"pct",    t:"SOLD ÷ EV", num:true, pc:true},
-  {k:"margin", t:"MARGIN",    num:true, pc:true, signed:true},
-  {k:"last",   t:"CLOSED",    date:true}
-];
-
-/* One row per block. EST VALUE and SOLD ÷ EV skip the lots carrying no
-   estimate -- the same rule the SOLD ÷ EV tab uses, since dividing by an
-   estimate a lot does not have would quietly inflate the figure. COST, SOLD
-   and MARGIN count every lot, because that money moved either way. The
-   October watches block is the case that shows the difference: ten lots, no
-   estimates between them, so it reads a real SOLD and no ratio at all. */
-function pmRows(){
-  const by={};
-  const blank=k=>({k,lots:0,live:0,bid:0,liveCost:0,cost:0,ev:0,evSold:0,sold:0,noEv:0,bids:0,first:"",last:""});
-  ((S.book&&S.book.rows)||[]).forEach(r=>{
-    if(!isPremier(r)) return;
-    const o=by[r.PREMIER_BLOCK]||(by[r.PREMIER_BLOCK]=blank(r.PREMIER_BLOCK));
-    o.lots++; o.cost+=numv(r.PURCHASE_COST); o.sold+=numv(r.SOLD_PRICE);
-    o.bids+=numv(r.TOTAL_BIDS);
-    const e=numv(r.ESTIMATED_VALUE);
-    if(e){ o.ev+=e; o.evSold+=numv(r.SOLD_PRICE); } else o.noEv++;
-    const d=String(r.SOLD_AT||"").slice(0,10);
-    if(d){ if(!o.first||d<o.first) o.first=d; if(d>o.last) o.last=d; }
-  });
-  const lb=P.books["card:active"];
-  ((lb&&lb.rows)||[]).forEach(r=>{
-    if(!isPremier(r)) return;
-    const o=by[r.PREMIER_BLOCK]||(by[r.PREMIER_BLOCK]=blank(r.PREMIER_BLOCK));
-    /* count and current bid only. A live lot has no sale price yet, so
-       adding its cost here would charge the block for a sale it has not
-       made -- it dragged ALL BLOCKS from -27.6% to -52.6% when it did. */
-    o.live++; o.bid+=numv(r.CURRENT_BID); o.liveCost+=numv(r.PURCHASE_COST);
-  });
-  return Object.values(by).map(o=>Object.assign(o,{
-    pct:    o.ev   ? (o.evSold/o.ev)*100         : null,
-    margin: o.sold ? ((o.sold-o.cost)/o.sold)*100 : null
-  }));
-}
-
-/* the same ratio over everything that was never in a block, so the two sit
-   side by side on one line */
-function pmStandard(){
-  let ev=0, sold=0, lots=0;
-  ((S.book&&S.book.rows)||[]).forEach(r=>{
-    if(isPremier(r)) return;
-    const e=numv(r.ESTIMATED_VALUE); if(!e) return;
-    ev+=e; sold+=numv(r.SOLD_PRICE); lots++;
-  });
-  return {lots, ev, sold, pct: ev? (sold/ev)*100 : null};
-}
-
-async function loadPrem(){
-  const job=startLoad("lots:book","Reading the whole book");
-  try{ await ensureBook(); endLoad(job); }
-  catch(e){ endLoad(job,false); $("#msg").innerHTML='<div class="err">Could not read the book — '+esc(e.message)+'</div>'; return; }
-  /* the block on the floor comes from the pipeline; without it the closed
-     blocks still render, just with no LIVE count */
-  if(PAPI && !P.books["card:active"]){ try{ await pBook("card","active"); }catch(_){} }
-  renderPrem();
-}
-
-const renderPrem=()=>PM.into ? renderPremLots() : renderPremBlocks();
-
-function pmCell(o,c){
-  const v=o[c.k];
-  if(c.k==="k") return `<td class="wrap">${esc(v)}${o.live?' <span class="sec auctions">live</span>':""}</td>`;
-  if(c.date)   return `<td class="num">${v?day(v):"—"}</td>`;
-  if(c.usd)    return `<td class="num"${exactTip(v)}>${v?usdc(v):"—"}</td>`;
-  if(c.pc){
-    if(v===null||v===undefined) return `<td class="num" title="${c.signed?"nothing sold yet, so a margin is undefined":"no estimate on these cards, so a ratio is undefined"}">—</td>`;
-    const good = c.signed ? v>0 : v>=100;
-    /* SOLD is every closed card; the ratio only counts the ones carrying an
-       estimate, so where those differ the cell shows the figures it used */
-    const tip = c.k==="pct"
-      ? ` title="${usdc(o.evSold)} sold against ${usdc(o.ev)} of estimate${o.noEv?`, over ${fmt(o.lots-o.noEv)} of ${fmt(o.lots)} cards — ${fmt(o.noEv)} carry no estimate`:""}"`
-      : "";
-    return `<td class="num ${good?"pos":"neg"}"${tip}>${pct2(v)}</td>`;
-  }
-  if(c.k==="lots" && o.noEv)
-    return `<td class="num" title="${fmt(o.noEv)} of these carry no estimate, so they are left out of EST VALUE and SOLD ÷ EV">${fmt(v)}</td>`;
-  if(c.k==="live" && v && o.liveCost)
-    return `<td class="num" title="${usdc(o.bid)} bid so far against ${usdc(o.liveCost)} of cost">${fmt(v)}</td>`;
-  return `<td class="num">${v?fmt(v):"—"}</td>`;
-}
-
-function renderPremBlocks(){
-  $("#pmCrumb").classList.add("hidden");
-  const rows=pmRows().sort((a,b)=>{
-    const d=PM.dir==="asc"?1:-1;
-    const x=a[PM.sort], y=b[PM.sort];
-    if(x===null||x===undefined) return 1;
-    if(y===null||y===undefined) return -1;
-    return (typeof x==="string" ? String(x).localeCompare(String(y)) : x-y)*d;
-  });
-  const T=rows.reduce((a,o)=>{
-    ["lots","live","cost","ev","evSold","sold","noEv","bids","bid","liveCost"].forEach(k=>a[k]+=o[k]);
-    return a;
-  },{lots:0,live:0,cost:0,ev:0,evSold:0,sold:0,noEv:0,bids:0,bid:0,liveCost:0});
-  T.pct    = T.ev   ? (T.evSold/T.ev)*100          : null;
-  T.margin = T.sold ? ((T.sold-T.cost)/T.sold)*100 : null;
-  T.k="ALL BLOCKS"; T.last="";
-  const std=pmStandard();
-  const gap = (T.pct!==null && std.pct!==null) ? T.pct-std.pct : null;
-
-  const tile=(k,v,sub,cls)=>`<div class="kpi ${cls||""}"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${sub||""}</div></div>`;
-  $("#pmKpis").innerHTML=[
-    tile("SOLD ÷ EV", T.pct===null?"—":pct2(T.pct), "across every closed block", T.pct>=100?"good":"bad"),
-    tile("VS STANDARD", gap===null?"—":(gap>=0?"+":"")+gap.toFixed(1)+" pts",
-         std.pct===null?"":`everything else runs ${pct2(std.pct)}`, gap>=0?"good":"bad"),
-    tile("BLOCKS", fmt(rows.length), `${fmt(T.lots)} cards run through them`),
-    tile("LIVE NOW", fmt(T.live), T.live?`${usd(T.bid)} bid so far`:"nothing on the floor","gold")
-  ].join("");
-
-  $("#pmHead").textContent="PREMIER BLOCKS · "+fmt(rows.length);
-  $("#pmTbl thead").innerHTML="<tr>"+PMCOLS.map(c=>{
-    const on=PM.sort===c.k;
-    return `<th data-k="${c.k}">${esc(c.t)}${on?`<span class="ar">${PM.dir==="asc"?"▲":"▼"}</span>`:""}</th>`;
-  }).join("")+"</tr>";
-  $("#pmTbl tbody").innerHTML = rows.length
-    ? rows.map(o=>`<tr data-b="${esc(o.k)}" style="cursor:pointer">`+PMCOLS.map(c=>pmCell(o,c)).join("")+"</tr>").join("")
-    : `<tr><td colspan="${PMCOLS.length}" style="padding:24px;text-align:center;color:var(--muted)">No premier blocks on this account yet.</td></tr>`;
-  $("#pmTbl tfoot").innerHTML="<tr>"+PMCOLS.map(c=>
-    c.k==="k" ? `<td>ALL BLOCKS</td>` : pmCell(T,c)).join("")+"</tr>";
-
-  $$("#pmTbl th[data-k]").forEach(th=>th.onclick=()=>{
-    const k=th.dataset.k;
-    if(PM.sort===k) PM.dir=PM.dir==="asc"?"desc":"asc"; else { PM.sort=k; PM.dir=k==="k"?"asc":"desc"; }
-    renderPremBlocks();
-  });
-  $$("#pmTbl tbody tr[data-b]").forEach(tr=>tr.onclick=()=>{ PM.into=tr.dataset.b; renderPremLots(); });
-
-  $("#pmVs thead").innerHTML="<tr><th></th><th>CARDS</th><th>EST VALUE</th><th>SOLD</th><th>SOLD ÷ EV</th></tr>";
-  const line=(label,n,ev,sold,pc,cls)=>`<tr><td class="wrap">${esc(label)}</td>`+
-    `<td class="num">${fmt(n)}</td><td class="num">${usdc(ev)}</td><td class="num">${usdc(sold)}</td>`+
-    `<td class="num ${cls}">${pc===null?"—":pct2(pc)}</td></tr>`;
-  $("#pmVs tbody").innerHTML=
-    line("Premier", T.lots-T.noEv, T.ev, T.evSold, T.pct, T.pct>=100?"pos":"neg")+
-    line("Standard", std.lots, std.ev, std.sold, std.pct, std.pct>=100?"pos":"neg");
-
-  const tc=$("#premTabCount"); if(tc) tc.textContent=fmt(rows.length);
-  $("#pmNote").textContent=
-    `Every premier block on the slabpacks@arenaclub.com account. Click one for the cards inside it. `+
-    (T.noEv?`${fmt(T.noEv)} premier cards carry no estimate and are left out of EST VALUE and SOLD ÷ EV, though their cost and sold price still count. `:"")+
-    `The public premier tab lists every seller's lots; these are this account's only.`;
-}
-
-/* the cards inside one block: what closed, and whatever is still live */
-const PMLOT=[
-  {k:"FRONT_SLAB_PICTURE_URL",t:"",kind:"img",nosort:true},
-  {k:"_WHAT",t:"",kind:"state"},
-  {k:"PLAYER_NAME",t:"PLAYER",kind:"wrap"},
-  {k:"SET_NAME",t:"SET",kind:"wrap"},
-  {k:"SPORT",t:"SPORT",kind:"sport"},
-  {k:"GRADE",t:"GRADE"},
-  {k:"CERT_NUMBER",t:"CERT"},
-  {k:"PURCHASE_COST",t:"COST",kind:"usd"},
-  {k:"ESTIMATED_VALUE",t:"EST VALUE",kind:"usd"},
-  {k:"_GOT",t:"SOLD / BID",kind:"usd"},
-  {k:"_DIFF",t:"VS EV",kind:"signed"},
-  {k:"_RATIO",t:"SOLD ÷ EV",kind:"ratio"},
-  {k:"TOTAL_BIDS",t:"BIDS",kind:"int"},
-  {k:"_WHEN",t:"CLOSED",kind:"date"}
-];
-
-function renderPremLots(){
-  const want=PM.into, rows=[];
-  ((S.book&&S.book.rows)||[]).forEach(r=>{
-    if(pmBlock(r)!==want) return;
-    const got=numv(r.SOLD_PRICE), ev=numv(r.ESTIMATED_VALUE);
-    rows.push(Object.assign({},r,{_WHAT:"closed",_GOT:got,_WHEN:r.SOLD_AT,
-      _DIFF: ev? got-ev : null, _RATIO: ev? (got/ev)*100 : null}));
-  });
-  const lb=P.books["card:active"];
-  ((lb&&lb.rows)||[]).forEach(r=>{
-    if(pmBlock(r)!==want) return;
-    const got=numv(r.CURRENT_BID), ev=numv(r.ESTIMATED_VALUE);
-    rows.push(Object.assign({},r,{_WHAT:"live",_GOT:got,_WHEN:r.END_AT,
-      _DIFF: ev? got-ev : null, _RATIO: ev? (got/ev)*100 : null}));
-  });
-  /* live first -- those are the ones still worth watching -- then the chosen
-     column within each group. A card with nothing in that column (no
-     estimate, so no miss to measure) sinks to the bottom either way. */
-  const numeric=k=>!["PLAYER_NAME","SET_NAME","SPORT","CERT_NUMBER","_WHEN","_WHAT"].includes(k);
-  rows.sort((a,b)=>{
-    if((a._WHAT==="live")!==(b._WHAT==="live")) return a._WHAT==="live"?-1:1;
-    const k=PM.lsort, d=PM.ldir==="asc"?1:-1;
-    const x=a[k], y=b[k];
-    const ex=x===null||x===undefined||x==="", ey=y===null||y===undefined||y==="";
-    if(ex||ey) return ex===ey?0:ex?1:-1;
-    return (numeric(k) ? numv(x)-numv(y) : String(x).localeCompare(String(y)))*d;
-  });
-
-  $("#pmCrumb").classList.remove("hidden");
-  $("#pmCrumbTitle").innerHTML=`${esc(want)} <span class="q">${fmt(rows.length)} CARDS</span>`;
-  $("#pmHead").textContent="CARDS IN BLOCK · "+fmt(rows.length);
-  $("#pmKpis").innerHTML="";
-  $("#pmVsCard").classList.add("hidden");
-  $("#pmTbl thead").innerHTML="<tr>"+PMLOT.map(c=>{
-    if(c.nosort) return `<th>${esc(c.t)}</th>`;
-    const on=PM.lsort===c.k;
-    return `<th data-lk="${c.k}" style="cursor:pointer">${esc(c.t)}${on?`<span class="ar">${PM.ldir==="asc"?"▲":"▼"}</span>`:""}</th>`;
-  }).join("")+"</tr>";
-  $("#pmTbl tbody").innerHTML=rows.length
-    ? rows.map(r=>"<tr>"+PMLOT.map(c=>
-        c.kind==="state"
-          ? `<td><span class="sec ${r._WHAT==="live"?"auctions":"shoebox"}">${esc(r._WHAT)}</span></td>`
-          : cell(r,c)).join("")+"</tr>").join("")
-    : `<tr><td colspan="${PMLOT.length}" style="padding:24px;text-align:center;color:var(--muted)">Nothing in this block.</td></tr>`;
-  $("#pmTbl tfoot").innerHTML="";
-  $$("#pmTbl th[data-lk]").forEach(th=>th.onclick=()=>{
-    const k=th.dataset.lk;
-    if(PM.lsort===k) PM.ldir=PM.ldir==="asc"?"desc":"asc";
-    else { PM.lsort=k; PM.ldir=numeric(k)&&k!=="_DIFF"?"desc":"asc"; }
-    renderPremLots();
-  });
-  $("#pmNote").textContent="Opens on the biggest miss: VS EV is what a card fetched minus its estimate, the furthest short on top. Click any heading to sort by it instead. SOLD / BID is the sale price once a card has closed, and the current bid while it is still live — so on a live card SOLD ÷ EV is only where the bidding has reached, and climbs until it closes.";
-}
-$("#pmBack").onclick=()=>{ PM.into=null; $("#pmVsCard").classList.remove("hidden"); renderPremBlocks(); };
 
 /* ---------- RESEARCH ----------
    How a kind of card has done at auction -- a player, an insert, a set, a
@@ -3874,13 +3428,6 @@ const RLZ_BANDS=[
   {k:"$500+",       lo:500, hi:Infinity}
 ];
 
-async function loadRlz(){
-  const job=startLoad("lots:book","Reading the whole book");
-  try{ await ensureBook(); endLoad(job); }
-  catch(e){ endLoad(job,false); $("#msg").innerHTML='<div class="err">Could not read the book — '+esc(e.message)+'</div>'; return; }
-  renderRlz();
-}
-
 /* sold and EV summed over the lots in range; a lot with no estimate is
    counted nowhere, because dividing by an estimate it does not have would
    quietly inflate the figure */
@@ -3894,125 +3441,8 @@ function rlzTotals(rows){
   return {lots, ev, sold, noEv, pct: ev? (sold/ev)*100 : null};
 }
 
-function renderRlz(){
-  const d=dRange();
-  const f=$("#rzFrom"), t=$("#rzTo");
-  if(f && document.activeElement!==f) f.value=d.from||"";
-  if(t && document.activeElement!==t) t.value=d.to||"";
-  const book=S.book;
-  if(!book) return;
-
-  const inRange=r=>{
-    const day=String(r.SOLD_AT||"").slice(0,10);
-    if(!day) return false;
-    if(d.from && day<d.from) return false;
-    if(d.to   && day>d.to)   return false;
-    return true;
-  };
-  const inDate=book.rows.filter(inRange);
-  const ex=rlzExcluded();
-  /* every figure on this tab except the grading-company table itself is
-     computed from the graders left switched on */
-  const rows=inDate.filter(r=>!ex.has(graderOf(r)));
-  const all=rlzTotals(rows);
-
-  const tile=(k,v,sub,cls)=>`<div class="kpi ${cls||""}"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${sub||""}</div></div>`;
-  $("#rzKpis").innerHTML=[
-    tile("SOLD ÷ EV", all.pct===null?"—":pct2(all.pct), "the whole range", all.pct>=100?"good":"bad"),
-    tile("CARDS", fmt(all.lots), all.noEv?`${fmt(all.noEv)} with no estimate, left out`:"all with an estimate"),
-    tile("EST VALUE", usd(all.ev), "what they were estimated at","gold"),
-    tile("SOLD", usd(all.sold), "what they actually fetched")
-  ].join("");
-
-  const exList=[...ex].sort();
-  const span0 = d.from||d.to
-    ? `${d.from?sheetDay(d.from):"the start"} to ${d.to?sheetDay(d.to):"today"}`
-    : "every completed auction";
-  const span = span0 + (exList.length?` · without ${exList.join(", ")}`:"");
-  $("#rzHead").textContent="SOLD ÷ EV · "+span;
-
-  const table=(el,label,groups,labelCell,pre)=>{
-    const live=groups.filter(g=>g.t.lots);
-    $(el+" thead").innerHTML=`<tr>${pre?"<th></th>":""}<th>${esc(label)}</th><th>CARDS</th><th>EST VALUE</th><th>SOLD</th><th>DIFFERENCE</th><th>SOLD ÷ EV</th></tr>`;
-    $(el+" tbody").innerHTML = live.length ? live.map(g=>{
-      const diff=g.t.sold-g.t.ev;
-      return `<tr${pre&&pre.off(g.k)?' class="rzoff"':""}>${pre?pre.cell(g.k):""}${labelCell?labelCell(g.k):`<td class="wrap">${esc(g.k)}</td>`}
-        <td class="num">${fmt(g.t.lots)}</td>
-        <td class="num">${usdc(g.t.ev)}</td>
-        <td class="num">${usdc(g.t.sold)}</td>
-        <td class="num ${diff>=0?"pos":"neg"}">${usdc(diff)}</td>
-        <td class="num ${g.t.pct>=100?"pos":"neg"}">${pct2(g.t.pct)}</td></tr>`;
-    }).join("") : `<tr><td colspan="${pre?7:6}" style="padding:20px;text-align:center;color:var(--muted)">Nothing sold in this range.</td></tr>`;
-    const T=rlzTotals(live.flatMap(g=>g.rows));
-    $(el+" tfoot").innerHTML = live.length
-      ? `<tr>${pre?"<td></td>":""}<td>${pre?"INCLUDED":"ALL"}</td><td class="num">${fmt(T.lots)}</td><td class="num">${usdc(T.ev)}</td>
-         <td class="num">${usdc(T.sold)}</td>
-         <td class="num ${T.sold-T.ev>=0?"pos":"neg"}">${usdc(T.sold-T.ev)}</td>
-         <td class="num ${T.pct>=100?"pos":"neg"}">${pct2(T.pct)}</td></tr>` : "";
-  };
-
-  /* by grading company — listing every one in range, switched off or not,
-     because you cannot decide what to exclude without seeing it */
-  const byG={};
-  inDate.forEach(r=>{ const k=graderOf(r); (byG[k]=byG[k]||[]).push(r); });
-  table("#rzGrader","GRADING COMPANY",
-    Object.keys(byG).sort().map(k=>({k, rows:ex.has(k)?[]:byG[k], t:rlzTotals(byG[k])})),
-    null,
-    { off:k=>ex.has(k),
-      cell:k=>`<td class="rzpick"><input type="checkbox" data-g="${esc(k)}" ${ex.has(k)?"":"checked"} title="count this grader in the figures"></td>` });
-  $$("#rzGrader input[data-g]").forEach(cb=>cb.onchange=()=>{
-    const set=rlzExcluded();
-    cb.checked ? set.delete(cb.dataset.g) : set.add(cb.dataset.g);
-    setRlzExcluded(set); renderRlz();
-  });
-
-  /* by price range, banded on the estimate */
-  table("#rzBand","PRICE RANGE",
-    RLZ_BANDS.map(b=>{
-      const sel=rows.filter(r=>{ const e=numv(r.ESTIMATED_VALUE); return e>=b.lo && e<b.hi; });
-      return {k:b.k, rows:sel, t:rlzTotals(sel)};
-    }));
-
-  /* sports against trading card games, with the members of each named so
-     nobody has to guess what fell where */
-  const byK={};
-  rows.forEach(r=>{ const k=kindOf(r.SPORT); (byK[k]=byK[k]||[]).push(r); });
-  const members=k=>[...new Set(byK[k].map(r=>String(r.SPORT||"(none)")))].sort().join(", ");
-  table("#rzKind","CATEGORY",
-    ["SPORTS","TCG","OTHER"].filter(k=>byK[k]).map(k=>({k, rows:byK[k], t:rlzTotals(byK[k])})),
-    k=>`<td class="wrap"><b>${esc(k)}</b><div class="kindmem">${esc(members(k))}</div></td>`);
-
-  /* by sport, biggest book first — eighteen of them, and alphabetical would
-     bury the ones that matter */
-  const byS={};
-  rows.forEach(r=>{ const k=String(r.SPORT||"(none)"); (byS[k]=byS[k]||[]).push(r); });
-  const sports=Object.keys(byS).map(k=>({k, rows:byS[k], t:rlzTotals(byS[k])}))
-    .sort((a,b)=>b.t.ev-a.t.ev);
-  table("#rzSport","SPORT",sports,k=>k==="(none)"?'<td class="wrap">—</td>':sportCell(k));
-
-  const fixed=rows.filter(r=>r.EV_WAS!==undefined).length;
-  $("#rzNote").textContent =
-    (fixed?`${fmt(fixed)} of these cards use the estimate re-done in the auction sheet rather than the warehouse's${EVFIX_AS_OF?", as it stood on "+EVFIX_AS_OF:""} — on SALES those cells carry a dotted underline, and hovering one shows what the warehouse had. `:"")+
-    "Sold ÷ EV is the money, not the lots: every dollar of estimate counts the same, so one $7,000 card moves the figure more than one $10 card. "+
-    (all.noEv ? `${fmt(all.noEv)} cards in this range carry no estimate and are left out of every figure above.` : "");
-}
-
 /* 10/20/26 from a plain date string, without Date.parse treating it as UTC */
 const sheetDay=v=>{ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||""); return m?`${+m[2]}/${+m[3]}/${m[1].slice(2)}`:v; };
-
-/* changing it here changes it everywhere, so the table and the export
-   follow — load() re-cuts the book, renderRlz redraws these figures */
-function rlzSetRange(from,to){
-  setDRange(from,to);
-  S.page=1;
-  load();
-  renderRlz();
-}
-["#rzFrom","#rzTo"].forEach(id=>{
-  const el=$(id); if(!el) return;
-  el.onchange=()=>rlzSetRange($("#rzFrom").value,$("#rzTo").value);
-});
-$("#rzClear")&&($("#rzClear").onclick=()=>rlzSetRange("",""));
 
 $("#lotCols").onclick=(e)=>{
   e.stopPropagation();
@@ -4180,14 +3610,8 @@ $$(".tab[data-page]").forEach(b=>b.onclick=()=>{
   $$(".tab[data-page]").forEach(x=>x.classList.remove("on")); b.classList.add("on");
   const pg=b.dataset.page; currentPage=pg;
   $("#page-lots").classList.toggle("hidden",pg!=="lots");
-  $("#page-break").classList.toggle("hidden",pg!=="break");
-  $("#page-rlz").classList.toggle("hidden",pg!=="rlz");
-  $("#page-prem").classList.toggle("hidden",pg!=="prem");
   $("#page-rs").classList.toggle("hidden",pg!=="rs");
   $("#page-pipe").classList.toggle("hidden",pg!=="pipe");
-  if(pg==="break") renderBreak();
-  if(pg==="rlz") loadRlz();
-  if(pg==="prem") loadPrem();
   if(pg==="rs") loadResearch();
   if(pg==="pipe"){ loadPipe().then(pCounts); if(P.bySection) loadSections(); }
 });
@@ -4208,7 +3632,6 @@ $("#lotFilt").onclick=async e=>{
   catch(err){ endLoad(job,false); $("#msg").innerHTML='<div class="err">Could not read the book — '+esc(err.message)+'</div>'; return; }
   openFilterPanel("lots","SALES",()=>{
     S.page=1; load();
-    if(currentPage==="break") renderBreak();
   });
 };
 $("#reload").onclick=async()=>{
@@ -4218,17 +3641,13 @@ $("#reload").onclick=async()=>{
   try{
     S.book=null; P.books={}; SEC.rows=null;
     if(currentPage==="pipe"){ await loadPipe(); pCounts(); if(P.bySection) await loadSections(); }
-    else if(currentPage==="rlz"){ await loadRlz(); }
-    else if(currentPage==="prem"){ await loadPrem(); }
     else if(currentPage==="rs"){ await loadResearch(); }
-    else { await load(); if(currentPage==="break") renderBreak(); }
+    else { await load(); }
   } finally {
     FORCE_FRESH=false; btn.disabled=false; btn.textContent=label;
   }
 };
 $("#csv").onclick=exportXlsx;
-$("#grpBy").onchange=()=>{ BRK.value=null; renderBreak(); };
-$("#brkBack").onclick=()=>{ BRK.value=null; renderBreak(); };
 /* Clicking anywhere in a date field drops open the browser's own month grid,
    not just the small icon at the right. Filter rows are built after load, so
    this is delegated off the document rather than bound per field. */
