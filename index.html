@@ -492,6 +492,18 @@ td.pickc input,th.pickc input{width:16px;height:16px;padding:0;accent-color:var(
 .lx{background:none;border:0;color:var(--text);font-size:17px;line-height:1;opacity:.5;padding:2px 6px}
 .lx:hover{color:var(--red);opacity:1}
 #lstExport:disabled{opacity:.35;cursor:not-allowed}
+
+/* research */
+.rsctl{display:flex;gap:18px 26px;flex-wrap:wrap;align-items:flex-end}
+.rsctl label{display:block;font-size:11.5px;letter-spacing:1.5px;margin-bottom:8px;opacity:.75}
+.rsctl .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rsctl .unit{font-size:12.5px;opacity:.7}
+.rsctl input[type="number"]{width:96px}
+.rsctl input[type="search"]{width:230px}
+.rsctl .colbtn.on{color:var(--green);border-color:var(--green-dim)}
+#rsTbl th:nth-child(2),#rsTbl td:nth-child(2),#rsCut th:nth-child(2),#rsCut td:nth-child(2){text-align:right}
+#rsTbl td.wrap,#rsCut td.wrap,#rsWait td.wrap,#rsSales td.wrap{white-space:normal;min-width:170px;max-width:330px}
+#rsTbl tbody tr:hover td{background:var(--panel-2)}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
@@ -513,6 +525,7 @@ td.pickc input,th.pickc input{width:16px;height:16px;padding:0;accent-color:var(
     <button class="tab" data-page="break">BREAKDOWN</button>
     <button class="tab" data-page="rlz">SOLD ÷ EV</button>
     <button class="tab" data-page="prem">PREMIER <span class="count" id="premTabCount"></span></button>
+    <button class="tab" data-page="rs">RESEARCH</button>
   </div>
   <div class="tabtools">
     <span class="pulled" id="mGen" title="These views are cached briefly, so this is when the data itself was read"></span>
@@ -739,6 +752,78 @@ td.pickc input,th.pickc input{width:16px;height:16px;padding:0;accent-color:var(
     </div>
   </div>
   <p class="note" id="pmNote"></p>
+</div>
+
+<!-- ============ RESEARCH ============ -->
+<div id="page-rs" class="hidden">
+  <div class="crumb hidden" id="rsCrumb">
+    <button class="back" id="rsBack" title="Back to the list">&#8592;</button>
+    <h2 id="rsCrumbTitle"></h2>
+  </div>
+  <div class="kpis" id="rsKpis"></div>
+
+  <div id="rsList">
+    <div class="card" style="margin-top:16px">
+      <div class="card-h"><span>WHAT TO LOOK AT</span></div>
+      <div class="card-b">
+        <div class="rsctl">
+          <div><label>GROUP BY</label><select id="rsDim"></select></div>
+          <div><label>FIND</label><input id="rsQ" type="search" autocomplete="off"></div>
+          <div><label>AT LEAST THIS MANY SALES</label><input id="rsMin" type="number" min="1" step="1"></div>
+          <div><label>SOLD BETWEEN</label><div class="row">
+            <input type="date" id="rsFrom"><span class="unit">to</span><input type="date" id="rsTo"></div></div>
+          <div><label>OR THE LAST</label><div class="row" id="rsPresets">
+            <button class="colbtn" data-days="30">30 DAYS</button>
+            <button class="colbtn" data-days="90">90 DAYS</button>
+            <button class="colbtn" data-days="180">6 MONTHS</button>
+            <button class="colbtn" data-days="365">YEAR</button>
+            <button class="colbtn" data-days="0">ALL TIME</button></div></div>
+          <div><label>STOCK</label><button class="colbtn" id="rsWaitOnly">ONLY WHAT WE HAVE WAITING</button></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <div class="card-h"><span id="rsHead">RESEARCH</span></div>
+      <div class="card-b" style="padding:0">
+        <div class="tscroll"><table id="rsTbl"><thead></thead><tbody></tbody></table></div>
+      </div>
+      <div class="card-b" style="border-top:1px solid var(--line)">
+        <div class="pgbar" id="rsPager"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="rsOne" class="hidden">
+    <div class="card" style="margin-top:16px">
+      <div class="card-h"><span>THE SAME SALES, CUT BY <select id="rsCutBy" style="margin-left:10px;padding:5px 8px;font-size:12px"></select></span></div>
+      <div class="card-b" style="padding:0">
+        <div class="tscroll"><table id="rsCut"><thead></thead><tbody></tbody></table></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <div class="card-h"><span id="rsWaitHead">WAITING NOW</span>
+        <span class="hbtns"><button class="btn hidden" id="rsAdd"></button></span></div>
+      <div class="card-b" style="padding:0">
+        <div class="tscroll"><table id="rsWait"><thead></thead><tbody></tbody></table></div>
+      </div>
+      <div class="card-b" style="border-top:1px solid var(--line)">
+        <div class="pgbar" id="rsWaitPager"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <div class="card-h"><span id="rsSalesHead">SALES</span></div>
+      <div class="card-b" style="padding:0">
+        <div class="tscroll"><table id="rsSales"><thead></thead><tbody></tbody></table></div>
+      </div>
+      <div class="card-b" style="border-top:1px solid var(--line)">
+        <div class="pgbar" id="rsSalesPager"></div>
+      </div>
+    </div>
+  </div>
+  <p class="note" id="rsNote"></p>
 </div>
 
 <div id="msg"></div>
@@ -3230,6 +3315,337 @@ function renderPremLots(){
 }
 $("#pmBack").onclick=()=>{ PM.into=null; $("#pmVsCard").classList.remove("hidden"); renderPremBlocks(); };
 
+/* ---------- RESEARCH ----------
+   How a kind of card has done at auction -- a player, an insert, a set, a
+   parallel, a grade -- measured over every completed sale on the account,
+   and set beside how many cards of that kind are waiting to be listed. The
+   point is the second half: a strong record matters when there is stock
+   behind it.
+
+   The figures follow the SOLD ÷ EV tab's rules: a ratio of sums, counting
+   only sales that carry an estimate, so one $7,000 card moves a group more
+   than one $10 card and a sale with no estimate inflates nothing. The SOLD
+   date range is the shared one. The COMPLETED AUCTIONS filter does not
+   apply here -- a rule left on over there would quietly skew every figure.
+
+   Read-only like the rest: it measures and it can hand cards to the listing
+   preview, which itself lists nothing. */
+const RS={dim:"player", q:"", min:5, waitOnly:false, sort:"pct", dir:"desc", page:1,
+          into:null, cut:"grade", spage:1, wpage:1, cache:null};
+const RS_BANDS=[
+  {k:"$0 – $24",lo:0,hi:25},{k:"$25 – $99",lo:25,hi:100},{k:"$100 – $499",lo:100,hi:500},
+  {k:"$500 – $999",lo:500,hi:1000},{k:"$1,000+",lo:1000,hi:Infinity}
+];
+const RS_DIMS=[
+  {k:"player",t:"PLAYER"},{k:"insert",t:"INSERT"},{k:"set",t:"SET"},{k:"parallel",t:"PARALLEL"},
+  {k:"team",t:"TEAM"},{k:"sport",t:"SPORT"},{k:"year",t:"YEAR"},{k:"grade",t:"GRADE"},
+  {k:"grader",t:"GRADER"},{k:"rookie",t:"ROOKIE"},{k:"band",t:"EST. VALUE"}
+];
+const rsDimTitle=k=>(RS_DIMS.find(d=>d.k===k)||{}).t||k;
+
+/* One reader for both books: a completed sale calls its insert INSERT, a
+   waiting card calls it INSERT_NAME, and everything else shares a name. */
+function rsVal(r,dim){
+  switch(dim){
+    case "player":   return r.PLAYER_NAME;
+    case "insert":   return r.INSERT!==undefined ? r.INSERT : r.INSERT_NAME;
+    case "set":      return r.SET_NAME;
+    case "parallel": return r.PARALLEL_NAME;
+    case "team":     return r.TEAM;
+    case "sport":    return r.SPORT;
+    case "year":     return r.YEAR;
+    case "grader":   return r.GRADING_COMPANY;
+    case "grade":{
+      const g=String(r.GRADING_COMPANY||"").trim(), n=String(r.GRADE==null?"":r.GRADE).trim();
+      return `${g} ${n}`.trim();
+    }
+    case "rookie":   return (r.IS_ROOKIE===true||r.IS_ROOKIE==="true")?"Rookie":"Not a rookie";
+    case "band":{
+      const e=numv(r.ESTIMATED_VALUE); if(!e) return "";
+      return RS_BANDS.find(b=>e>=b.lo&&e<b.hi).k;
+    }
+  }
+  return "";
+}
+/* "Crown Zenith" and "crown zenith " are one insert */
+const rsKey=v=>String(v==null?"":v).trim().toLowerCase();
+const rsLabel=v=>{ const s=String(v==null?"":v).trim(); return s||"(none)"; };
+
+/* Sales and waiting cards grouped on one attribute. `base` is the ratio for
+   everything in range, so each group can say how far it sits from it. */
+function rsGroup(sales,waiting,dim,base){
+  const by=new Map();
+  const at=r=>{
+    const raw=rsVal(r,dim), key=rsKey(raw);
+    let o=by.get(key);
+    if(!o){ o={key,label:rsLabel(raw),n:0,ev:0,sold:0,cost:0,bids:0,last:"",wait:0,waitEv:0}; by.set(key,o); }
+    return o;
+  };
+  sales.forEach(r=>{
+    const e=numv(r.ESTIMATED_VALUE); if(!e) return;
+    const o=at(r);
+    o.n++; o.ev+=e; o.sold+=numv(r.SOLD_PRICE); o.cost+=numv(r.PURCHASE_COST); o.bids+=numv(r.TOTAL_BIDS);
+    const d=String(r.SOLD_AT||"").slice(0,10); if(d>o.last) o.last=d;
+  });
+  waiting.forEach(r=>{ const o=at(r); o.wait++; o.waitEv+=numv(r.ESTIMATED_VALUE); });
+  return [...by.values()].map(o=>Object.assign(o,{
+    pct:    o.ev   ? (o.sold/o.ev)*100 : null,
+    vs:     o.ev&&base!==null ? (o.sold/o.ev)*100-base : null,
+    margin: o.sold ? ((o.sold-o.cost)/o.sold)*100 : null,
+    avg:    o.n    ? o.sold/o.n : null,
+    bpc:    o.n    ? o.bids/o.n : null
+  }));
+}
+
+/* the sales in range and the waiting cards, read once per book and range */
+function rsData(){
+  const d=dRange(), stamp=`${d.from||""}|${d.to||""}`;
+  const wb=P.books["card:waiting"];
+  const c=RS.cache;
+  if(c&&c.book===S.book&&c.wb===wb&&c.stamp===stamp) return c;
+  const sales=dRangeRows((S.book&&S.book.rows)||[]);
+  let ev=0,sold=0,n=0;
+  sales.forEach(r=>{ const e=numv(r.ESTIMATED_VALUE); if(!e) return; ev+=e; sold+=numv(r.SOLD_PRICE); n++; });
+  RS.cache={book:S.book,wb,stamp,sales,waiting:(wb&&wb.rows)||[],n,base:ev?(sold/ev)*100:null,groups:{}};
+  return RS.cache;
+}
+function rsGroups(dim){
+  const D=rsData();
+  return D.groups[dim]||(D.groups[dim]=rsGroup(D.sales,D.waiting,dim,D.base));
+}
+
+async function loadResearch(){
+  const job=startLoad("lots:book","Reading the whole book");
+  try{ await ensureBook(); endLoad(job); }
+  catch(e){ endLoad(job,false); $("#msg").innerHTML='<div class="err">Could not read the book — '+esc(e.message)+'</div>'; return; }
+  /* the waiting cards are the other half; without them the sales still read */
+  if(PAPI && !P.books["card:waiting"]){ try{ await pBook("card","waiting"); }catch(_){} }
+  renderResearch();
+}
+const renderResearch=()=>RS.into ? renderResearchOne() : renderResearchList();
+
+const RSCOLS=[
+  {k:"label", t:""},
+  {k:"n",     t:"CARDS SOLD", int:true},
+  {k:"ev",    t:"EST VALUE",  usd:true},
+  {k:"sold",  t:"SOLD FOR",   usd:true},
+  {k:"pct",   t:"SOLD ÷ EV",  ratio:true},
+  {k:"vs",    t:"VS ALL CARDS", pts:true},
+  {k:"margin",t:"MARGIN",     pc:true},
+  {k:"avg",   t:"AVG SOLD",   usd:true},
+  {k:"bpc",   t:"BIDS / CARD",dec:true},
+  {k:"last",  t:"LAST SOLD",  date:true},
+  {k:"wait",  t:"WAITING",    int:true, hot:true},
+  {k:"waitEv",t:"WAITING EST",usd:true}
+];
+function rsCell(o,c){
+  const v=o[c.k];
+  if(c.k==="label") return `<td class="wrap">${esc(v)}</td>`;
+  if(v===null||v===undefined||v==="") return `<td class="num">—</td>`;
+  if(c.date)  return `<td class="num">${sheetDay(v)}</td>`;
+  if(c.usd)   return `<td class="num">${v?usdc(v):"—"}</td>`;
+  if(c.ratio) return `<td class="num ${v>=100?"pos":"neg"}">${pct2(v)}</td>`;
+  if(c.pts)   return `<td class="num ${v>0?"pos":v<0?"neg":""}">${v>0?"+":""}${v.toFixed(1)} pts</td>`;
+  if(c.pc)    return `<td class="num ${v>0?"pos":v<0?"neg":""}">${pct2(v)}</td>`;
+  if(c.dec)   return `<td class="num">${v.toFixed(1)}</td>`;
+  if(c.hot)   return `<td class="num${v?" pos":""}">${v?fmt(v):"—"}</td>`;
+  return `<td class="num">${v?fmt(v):"—"}</td>`;
+}
+const rsSort=(rows,key,dir)=>rows.sort((a,b)=>{
+  const x=a[key], y=b[key], d=dir==="asc"?1:-1;
+  const ex=x===null||x===undefined||x==="", ey=y===null||y===undefined||y==="";
+  if(ex||ey) return ex===ey?0:ex?1:-1;
+  return (typeof x==="string" ? x.localeCompare(y) : x-y)*d;
+});
+
+function rsSyncControls(){
+  const d=dRange();
+  [["#rsFrom",d.from],["#rsTo",d.to]].forEach(([id,v])=>{ const el=$(id); if(el&&document.activeElement!==el) el.value=v||""; });
+  $("#rsDim").value=RS.dim;
+  if(document.activeElement!==$("#rsMin")) $("#rsMin").value=RS.min;
+  if(document.activeElement!==$("#rsQ")) $("#rsQ").value=RS.q;
+  $("#rsWaitOnly").classList.toggle("on",RS.waitOnly);
+  $("#rsQ").placeholder="find a "+rsDimTitle(RS.dim).toLowerCase().replace("est. value","value band");
+}
+
+function renderResearchList(){
+  $("#rsCrumb").classList.add("hidden");
+  $("#rsOne").classList.add("hidden");
+  $("#rsList").classList.remove("hidden");
+  rsSyncControls();
+  const D=rsData(), all=rsGroups(RS.dim);
+  const min=Math.max(1,Math.floor(numv(RS.min))||1), q=RS.q.trim().toLowerCase();
+  const enough=all.filter(o=>o.n>=min);
+  const rows=rsSort(enough.filter(o=>(!q||o.label.toLowerCase().includes(q))&&(!RS.waitOnly||o.wait>0)),RS.sort,RS.dir);
+  const title=rsDimTitle(RS.dim);
+  const d=dRange();
+  const span=d.from||d.to ? `${d.from?sheetDay(d.from):"the start"} to ${d.to?sheetDay(d.to):"today"}` : "every completed auction";
+
+  const waitingBacked=enough.reduce((a,o)=>a+o.wait,0);
+  const tile=(k,v,s,cls)=>`<div class="kpi ${cls||""}"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s||""}</div></div>`;
+  $("#rsKpis").innerHTML=[
+    tile("ALL CARDS",D.base===null?"—":pct2(D.base),`sold ÷ est. value, ${fmt(D.n)} sales`,D.base>=100?"good":"bad"),
+    tile(title+" VALUES",fmt(enough.length),`with ${fmt(min)} or more sales, of ${fmt(all.filter(o=>o.n).length)}`),
+    tile("BEAT ALL CARDS",fmt(enough.filter(o=>o.vs>0).length),"sold for a larger share of estimate","good"),
+    tile("WAITING WITH A RECORD",fmt(waitingBacked),`of ${fmt(D.waiting.length)} waiting cards`,"gold")
+  ].join("");
+
+  const pages=Math.max(1,Math.ceil(rows.length/100));
+  if(RS.page>pages) RS.page=pages;
+  $("#rsHead").textContent=`BY ${title} · ${fmt(rows.length)} · ${span}`;
+  $("#rsTbl thead").innerHTML="<tr>"+RSCOLS.map(c=>{
+    const on=RS.sort===c.k;
+    return `<th data-k="${c.k}">${esc(c.k==="label"?title:c.t)}${on?`<span class="ar">${RS.dir==="asc"?"▲":"▼"}</span>`:""}</th>`;
+  }).join("")+"</tr>";
+  $("#rsTbl tbody").innerHTML=rows.length
+    ? rows.slice((RS.page-1)*100,RS.page*100).map(o=>`<tr data-g="${esc(o.key)}" style="cursor:pointer">`+RSCOLS.map(c=>rsCell(o,c)).join("")+"</tr>").join("")
+    : `<tr><td colspan="${RSCOLS.length}" style="padding:24px;text-align:center">Nothing matches. Lower the number of sales required, widen the dates, or clear the search.</td></tr>`;
+  $$("#rsTbl th[data-k]").forEach(th=>th.onclick=()=>{
+    const k=th.dataset.k;
+    if(RS.sort===k) RS.dir=RS.dir==="asc"?"desc":"asc"; else { RS.sort=k; RS.dir=k==="label"?"asc":"desc"; }
+    RS.page=1; renderResearchList();
+  });
+  $$("#rsTbl tbody tr[data-g]").forEach(tr=>tr.onclick=()=>{
+    RS.into=tr.dataset.g; RS.spage=1; RS.wpage=1;
+    if(RS.cut===RS.dim) RS.cut=RS.dim==="grade"?"player":"grade";
+    window.scrollTo(0,0); renderResearchOne();
+  });
+  pager($("#rsPager"),RS.page,pages,rows.length,pg=>{ RS.page=pg; renderResearchList(); });
+  $("#rsNote").textContent=
+    `Each row is every sale of that ${title.toLowerCase()} in the dates chosen. SOLD ÷ EV is what they sold for against what they were estimated at; VS ALL CARDS is how far that sits from the figure for everything. `+
+    `Only sales carrying an estimate are counted. A group with few sales swings on one card, which is what the sales minimum is for. `+
+    `WAITING is how many cards of that kind are in the marketplace and not yet listed. Click a row for its sales and its waiting cards.`;
+}
+
+/* the sales of one group, most recent first */
+const RSSALE=[
+  {k:"FRONT_SLAB_PICTURE_URL",t:"",kind:"img"},
+  {k:"PLAYER_NAME",t:"PLAYER",kind:"wrap"},
+  {k:"SET_NAME",t:"SET",kind:"wrap"},
+  {k:"INSERT",t:"INSERT",kind:"wrap"},
+  {k:"PARALLEL_NAME",t:"PARALLEL",kind:"wrap"},
+  {k:"GRADING_COMPANY",t:"GRADER"},
+  {k:"GRADE",t:"GRADE"},
+  {k:"ESTIMATED_VALUE",t:"EST VALUE",kind:"usd"},
+  {k:"SOLD_PRICE",t:"SOLD",kind:"usd"},
+  {k:"_DIFF",t:"VS EV",kind:"signed"},
+  {k:"_RATIO",t:"SOLD ÷ EV",kind:"ratio"},
+  {k:"TOTAL_BIDS",t:"BIDS",kind:"int"},
+  {k:"SOLD_AT",t:"SOLD",kind:"date"}
+];
+/* ... and the cards of that kind still waiting */
+const RSWAIT=[
+  {k:"FRONT_SLAB_PICTURE_URL",t:"",kind:"img"},
+  {k:"PLAYER_NAME",t:"PLAYER",kind:"wrap"},
+  {k:"SET_NAME",t:"SET",kind:"wrap"},
+  {k:"INSERT_NAME",t:"INSERT",kind:"wrap"},
+  {k:"PARALLEL_NAME",t:"PARALLEL",kind:"wrap"},
+  {k:"GRADING_COMPANY",t:"GRADER"},
+  {k:"GRADE",t:"GRADE"},
+  {k:"COLLECTION",t:"SECTION",kind:"sec"},
+  {k:"ESTIMATED_VALUE",t:"EST VALUE",kind:"usd"},
+  {k:"PURCHASE_COST",t:"PURCHASE COST",kind:"usd"},
+  {k:"PAST_AUCTIONS",t:"PRIOR RUNS",kind:"int"}
+];
+
+function renderResearchOne(){
+  const D=rsData(), g=rsGroups(RS.dim).find(o=>o.key===RS.into);
+  if(!g){ RS.into=null; renderResearchList(); return; }
+  const title=rsDimTitle(RS.dim);
+  const sales=D.sales.filter(r=>rsKey(rsVal(r,RS.dim))===g.key&&numv(r.ESTIMATED_VALUE));
+  const waiting=D.waiting.filter(r=>rsKey(rsVal(r,RS.dim))===g.key);
+
+  $("#rsList").classList.add("hidden");
+  $("#rsOne").classList.remove("hidden");
+  $("#rsCrumb").classList.remove("hidden");
+  $("#rsCrumbTitle").innerHTML=`${esc(g.label)} <span class="q">${esc(title)}</span>`;
+
+  const tile=(k,v,s,cls)=>`<div class="kpi ${cls||""}"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s||""}</div></div>`;
+  $("#rsKpis").innerHTML=[
+    tile("SOLD ÷ EV",g.pct===null?"—":pct2(g.pct),`${usd(g.sold)} against ${usd(g.ev)}`,g.pct>=100?"good":"bad"),
+    tile("VS ALL CARDS",g.vs===null?"—":(g.vs>0?"+":"")+g.vs.toFixed(1)+" pts",`all cards run ${pct2(D.base)}`,g.vs>0?"good":"bad"),
+    tile("CARDS SOLD",fmt(g.n),g.last?`last one ${sheetDay(g.last)}`:""),
+    tile("AVG SOLD",g.avg===null?"—":usd(g.avg),"per card"),
+    tile("BIDS / CARD",g.bpc===null?"—":g.bpc.toFixed(1),"how hard they were fought over"),
+    tile("WAITING",fmt(g.wait),g.wait?`${usd(g.waitEv)} of estimate, not listed`:"none in the queue","gold")
+  ].join("");
+
+  /* the same group cut a second way: a player by grade, an insert by player */
+  const cutSel=$("#rsCutBy");
+  cutSel.innerHTML=RS_DIMS.filter(d=>d.k!==RS.dim).map(d=>`<option value="${d.k}">${d.t}</option>`).join("");
+  cutSel.value=RS.cut;
+  const cut=rsSort(rsGroup(sales,waiting,RS.cut,D.base).filter(o=>o.n),"n","desc");
+  const CUTCOLS=RSCOLS.filter(c=>c.k!=="waitEv"&&c.k!=="margin");
+  $("#rsCut thead").innerHTML="<tr>"+CUTCOLS.map(c=>`<th>${esc(c.k==="label"?rsDimTitle(RS.cut):c.t)}</th>`).join("")+"</tr>";
+  $("#rsCut tbody").innerHTML=cut.length
+    ? cut.slice(0,200).map(o=>"<tr>"+CUTCOLS.map(c=>rsCell(o,c)).join("")+"</tr>").join("")
+    : `<tr><td colspan="${CUTCOLS.length}" style="padding:24px;text-align:center">No sales to cut.</td></tr>`;
+
+  /* waiting cards of this kind, dearest first */
+  waiting.sort((a,b)=>numv(b.ESTIMATED_VALUE)-numv(a.ESTIMATED_VALUE));
+  const wpages=Math.max(1,Math.ceil(waiting.length/100));
+  if(RS.wpage>wpages) RS.wpage=wpages;
+  $("#rsWaitHead").textContent=`WAITING NOW · ${fmt(waiting.length)}`;
+  const add=$("#rsAdd");
+  add.classList.toggle("hidden",!waiting.length);
+  add.textContent=`ADD ${waiting.length===1?"THIS CARD":"THESE "+fmt(waiting.length)+" CARDS"} TO THE LISTING PREVIEW`;
+  add.onclick=()=>rsPickWaiting(waiting);
+  $("#rsWait thead").innerHTML="<tr>"+RSWAIT.map(c=>`<th>${esc(c.t)}</th>`).join("")+"</tr>";
+  $("#rsWait tbody").innerHTML=waiting.length
+    ? waiting.slice((RS.wpage-1)*100,RS.wpage*100).map(r=>"<tr>"+RSWAIT.map(c=>pCell(r,c)).join("")+"</tr>").join("")
+    : `<tr><td colspan="${RSWAIT.length}" style="padding:24px;text-align:center">None of these are waiting to be listed.</td></tr>`;
+  pager($("#rsWaitPager"),RS.wpage,wpages,waiting.length,pg=>{ RS.wpage=pg; renderResearchOne(); });
+
+  const list=sales.map(r=>{
+    const got=numv(r.SOLD_PRICE), ev=numv(r.ESTIMATED_VALUE);
+    return Object.assign({},r,{_DIFF:got-ev,_RATIO:(got/ev)*100});
+  }).sort((a,b)=>String(b.SOLD_AT||"").localeCompare(String(a.SOLD_AT||"")));
+  const spages=Math.max(1,Math.ceil(list.length/100));
+  if(RS.spage>spages) RS.spage=spages;
+  $("#rsSalesHead").textContent=`SALES · ${fmt(list.length)}`;
+  $("#rsSales thead").innerHTML="<tr>"+RSSALE.map(c=>`<th>${esc(c.t)}</th>`).join("")+"</tr>";
+  $("#rsSales tbody").innerHTML=list.slice((RS.spage-1)*100,RS.spage*100)
+    .map(r=>"<tr>"+RSSALE.map(c=>cell(r,c)).join("")+"</tr>").join("");
+  pager($("#rsSalesPager"),RS.spage,spages,list.length,pg=>{ RS.spage=pg; renderResearchOne(); });
+
+  $("#rsNote").textContent=
+    "Sales are the most recent first and follow the dates chosen on the list. Adding waiting cards to the listing preview only puts them on that preview — nothing is listed.";
+}
+
+/* Hand waiting cards to the listing preview: add them to the pick, go to the
+   waiting view where the pick lives, and open the preview. The preview
+   prices and exports; it does not list. */
+function rsPickWaiting(rows){
+  rows.forEach(r=>{ const id=pickId(r); if(id) LIST.sel.set(id,r); });
+  if(!LIST.sel.size) return;
+  P.cat="card"; P.view="waiting"; P.page=1; P.sort="";
+  $$(".pill-btn[data-cat]").forEach(x=>x.classList.toggle("on",x.dataset.cat==="card"));
+  $$(".pill-btn[data-pv]").forEach(x=>x.classList.toggle("on",x.dataset.pv==="waiting"));
+  $$('.tab[data-page="pipe"]')[0].click();
+  listOpen();
+}
+
+/* the dates are the shared range, so changing them here changes them on
+   COMPLETED AUCTIONS, SOLD ÷ EV and the export as well */
+function rsSetRange(from,to){
+  setDRange(from,to);
+  S.page=1; RS.page=1;
+  load();
+  renderResearch();
+}
+$("#rsDim").innerHTML=RS_DIMS.map(d=>`<option value="${d.k}">${d.t}</option>`).join("");
+$("#rsDim").onchange=()=>{ RS.dim=$("#rsDim").value; RS.q=""; RS.page=1; renderResearchList(); };
+$("#rsQ").oninput=()=>{ RS.q=$("#rsQ").value; RS.page=1; renderResearchList(); };
+$("#rsMin").oninput=()=>{ RS.min=$("#rsMin").value; RS.page=1; renderResearchList(); };
+$("#rsWaitOnly").onclick=()=>{ RS.waitOnly=!RS.waitOnly; RS.page=1; renderResearchList(); };
+["#rsFrom","#rsTo"].forEach(id=>{ $(id).onchange=()=>rsSetRange($("#rsFrom").value,$("#rsTo").value); });
+$$("#rsPresets button").forEach(b=>b.onclick=()=>{
+  const n=Number(b.dataset.days);
+  rsSetRange(n?ptDay(new Date(Date.now()-n*86400000)):"","");
+});
+$("#rsCutBy").onchange=()=>{ RS.cut=$("#rsCutBy").value; renderResearchOne(); };
+$("#rsBack").onclick=()=>{ RS.into=null; renderResearchList(); };
+
 /* ---------- SOLD ÷ EV ----------
    The sheet's "Total Percentage": what the lots fetched against what they
    were estimated at, as one figure and then cut two ways. Confirmed against
@@ -3594,11 +4010,13 @@ $$(".tab[data-page]").forEach(b=>b.onclick=()=>{
   $("#page-secs").classList.toggle("hidden",pg!=="secs");
   $("#page-rlz").classList.toggle("hidden",pg!=="rlz");
   $("#page-prem").classList.toggle("hidden",pg!=="prem");
+  $("#page-rs").classList.toggle("hidden",pg!=="rs");
   $("#page-pipe").classList.toggle("hidden",pg!=="pipe");
   if(pg==="break") renderBreak();
   if(pg==="secs") loadSections();
   if(pg==="rlz") loadRlz();
   if(pg==="prem") loadPrem();
+  if(pg==="rs") loadResearch();
   if(pg==="pipe"){ loadPipe().then(pCounts); }
 });
 
@@ -3631,6 +4049,7 @@ $("#reload").onclick=async()=>{
     else if(currentPage==="secs"){ await loadSections(); }
     else if(currentPage==="rlz"){ await loadRlz(); }
     else if(currentPage==="prem"){ await loadPrem(); }
+    else if(currentPage==="rs"){ await loadResearch(); }
     else { await load(); if(currentPage==="break") renderBreak(); }
   } finally {
     FORCE_FRESH=false; btn.disabled=false; btn.textContent=label;
