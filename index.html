@@ -438,7 +438,7 @@ tr.rzoff td.rzpick{opacity:1}
 /* With every column switched on these tables run past 4,500px. Pin the
    identity column so you can still tell which lot a cell belongs to after
    scrolling right. */
-#lotTbl td.stick,#pipeTbl td.stick{position:sticky;left:0;z-index:2;background:var(--panel)}
+#lotTbl td.stick,#pipeTbl td.stick{position:sticky;left:0;z-index:2;background:var(--panel);text-align:left}
 #lotTbl tbody tr:hover td.stick,#pipeTbl tbody tr:hover td.stick{background:var(--panel-2)}
 #lotTbl th.stick,#pipeTbl th.stick{position:sticky;left:0;z-index:4;background:var(--panel-2)}
 #lotTbl td.stick,#pipeTbl td.stick,#lotTbl th.stick,#pipeTbl th.stick{box-shadow:1px 0 0 var(--line)}
@@ -1729,9 +1729,7 @@ function renderTable(b){
   const avail=b.columns||[];
   const defs=COLS.filter(c=>c.always||!b.columns||avail.includes(c.k)||c.k==="");
   const cols=visibleCols("completed",defs,avail.concat(EXTRA_CARD_FIELDS));
-  /* pinning a column only reads as pinning while it is at the left edge —
-     dragged into the middle it would slide over its neighbours instead */
-  const stickKey=(cols.slice(0,2).find(c=>c.kind==="wrap")||{}).k;
+  const stickKey=pinKey(cols);
   $("#lotTbl thead").innerHTML="<tr>"+cols.map(c=>{
     const on=S.sort===c.k;
     const cls=c.k===stickKey?' class="stick"':"";
@@ -2265,9 +2263,7 @@ function pTable(b){
   const avail=b.columns||[];
   const defs=PCOLS[P.cat][P.view].filter(c=>c.always||!b.columns||avail.includes(c.k));
   const cols=visibleCols("pipe:"+P.cat+":"+P.view,defs,avail);
-  /* pinning a column only reads as pinning while it is at the left edge —
-     dragged into the middle it would slide over its neighbours instead */
-  const stickKey=(cols.slice(0,2).find(c=>c.kind==="wrap")||{}).k;
+  const stickKey=pinKey(cols);
   $("#pipeTbl thead").innerHTML="<tr>"+cols.map(c=>{
     const on=P.sort===c.k;
     const cls=c.k===stickKey?' class="stick"':"";
@@ -2476,6 +2472,8 @@ function renderSectionList(){
 /* the lots inside one section, read from the books already in memory */
 const SECLOT=[
   {k:"FRONT_SLAB_PICTURE_URL",t:"",kind:"img",nosort:true},
+  {k:"PUBLIC_URL",t:"VIEW",kind:"view",nosort:true},
+  {k:"ADMIN_URL",t:"ADMIN",kind:"admin",nosort:true},
   {k:"_WHAT",t:"",kind:"state"},
   {k:"PLAYER_NAME",t:"PLAYER",kind:"wrap"},
   {k:"SET_NAME",t:"SET",kind:"wrap"},
@@ -2486,9 +2484,7 @@ const SECLOT=[
   {k:"PURCHASE_COST",t:"PURCHASE COST",kind:"usd"},
   {k:"ESTIMATED_VALUE",t:"EST VALUE",kind:"usd"},
   {k:"CURRENT_BID",t:"CURRENT BID",kind:"usd"},
-  {k:"TOTAL_BIDS",t:"BIDS",kind:"int"},
-  {k:"PUBLIC_URL",t:"VIEW",kind:"view",nosort:true},
-  {k:"ADMIN_URL",t:"ADMIN",kind:"admin",nosort:true}
+  {k:"TOTAL_BIDS",t:"BIDS",kind:"int"}
 ];
 function renderSectionLots(){
   const want=SEC.into, rows=[];
@@ -3086,21 +3082,43 @@ const niceName = k => k.replace(/_/g," ").replace(/\bAC NUMBER\b/,"AC #")
   .replace(/\bCARD NUMBER\b/,"CARD #").replace(/\bIS /,"");
 
 /* visible columns = the saved choice, else the table's defaults.
-   Newly switched-on fields would otherwise land wherever the picker listed
-   them — after VIEW and ADMIN, off the right edge past the scroll, which looks
-   exactly like nothing happened. So the thumbnail stays first and the link
-   columns are forced last, with everything else in between. */
+   The thumbnail stays first and the two links, VIEW and ADMIN, come straight
+   after it, ahead of PLAYER: they are what gets clicked, and at the far end
+   of a table this wide they sat a long scroll away. Everything else follows,
+   so a newly switched-on field lands at the end of the data columns. */
 const LINK_KINDS=/^(view|admin|viewcalc|link)$/;
 function orderCols(cols){
   const img=cols.filter(c=>c.kind==="img");
   const links=cols.filter(c=>LINK_KINDS.test(c.kind||""));
   const rest=cols.filter(c=>c.kind!=="img" && !LINK_KINDS.test(c.kind||""));
-  return img.concat(rest, links);
+  return img.concat(links, rest);
+}
+/* The column to pin while scrolling sideways: the first text column, as long
+   as only the picture and the links sit ahead of it. Dragged further in, it
+   would slide over its neighbours instead of reading as pinned. */
+function pinKey(cols){
+  const i=cols.findIndex(c=>c.kind==="wrap");
+  if(i<0) return undefined;
+  return cols.slice(0,i).every(c=>c.kind==="img"||LINK_KINDS.test(c.kind||"")) ? cols[i].k : undefined;
+}
+/* A table arranged by hand keeps its saved order literally, so moving the
+   links to the front would never reach it. They are lifted once per table;
+   after that they stay wherever they are dragged. */
+const LINKSFRONT_KEY = k => "collinks:" + k;
+function liftLinksOnce(key, saved, byKey){
+  let first=false;
+  try{ first=localStorage.getItem(LINKSFRONT_KEY(key))!=="1"; if(first) localStorage.setItem(LINKSFRONT_KEY(key),"1"); }catch(_){}
+  if(!first || !saved || !colOrdered(key)) return saved;
+  const kind=k=>(byKey[k]||{}).kind||"";
+  const isImg=k=>kind(k)==="img", isLink=k=>LINK_KINDS.test(kind(k));
+  const lifted=saved.filter(isImg).concat(saved.filter(isLink), saved.filter(k=>!isImg(k)&&!isLink(k)));
+  setColPref(key,lifted);
+  return lifted;
 }
 function visibleCols(key, defs, available){
-  const saved=colPref(key);
-  if(!saved) return orderCols(defs);
   const byKey={}; defs.forEach(c=>byKey[c.k]=c);
+  const saved=liftLinksOnce(key, colPref(key), byKey);
+  if(!saved) return orderCols(defs);
   const picked=saved
     .filter(k=>byKey[k] || (available||[]).includes(k))
     .map(k=>byKey[k] || {k, t:niceName(k)});
