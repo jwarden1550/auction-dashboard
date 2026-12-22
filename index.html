@@ -556,7 +556,8 @@ tr.rzoff td.rzpick{opacity:1}
 
   <div class="pills" style="margin-top:8px">
     <button class="pill-btn on" data-pv="active"><span class="pd"></span>IN AUCTION<b id="pillActive">0</b></button>
-    <button class="pill-btn" data-pv="waiting"><span class="pd"></span>WAITING<b id="pillWaiting">0</b></button>
+    <button class="pill-btn" data-pv="waiting"><span class="pd"></span><span id="pillWaitingLabel">WAITING</span><b id="pillWaiting">0</b></button>
+    <button class="pill-btn hidden" data-pv="sold" id="pillSoldBtn" title="Premier auctions of this account that have closed and sold"><span class="pd"></span>SOLD<b id="pillSold"></b></button>
     <button class="pill-btn" id="pillSecs" title="Everything in auction and waiting, cards and watches, grouped by section"><span class="pd"></span>BY SECTION<b id="secsTabCount"></b></button>
   </div>
 
@@ -768,6 +769,7 @@ const COLS=[
   {k:"SPORT",        t:"SPORT",        kind:"sport"},
   {k:"GRADE",        t:"GRADE"},
   {k:"PREMIER_BLOCK",t:"BLOCK",         kind:"block", nosort:true, always:true},
+  {k:"IS_PREMIER",   t:"IS_PREMIER",    kind:"yesno", always:true},
   {k:"SOLD_AT",      t:"SOLD",          kind:"date"},
   /* Ordered as the money moves: the three figures we know, then the three
      derived from them. Each derived column sits next to what it is made of —
@@ -815,7 +817,7 @@ const FMETA={
   NUMBER:{l:"Lot #",t:"num"},
   IS_ROOKIE:{l:"Is rookie",t:"bool"}, IS_RELIC:{l:"Is relic",t:"bool"},
   IS_FULL_ART:{l:"Is full art",t:"bool"}, IS_SHOEBOX:{l:"Is shoebox",t:"bool"},
-  COLLECTION:{l:"Section"}, PREMIER_BLOCK:{l:"Block"}, AUCTION_STATUS:{l:"Status"},
+  COLLECTION:{l:"Section"}, PREMIER_BLOCK:{l:"Block"}, IS_PREMIER:{l:"Is premier",t:"bool"}, AUCTION_STATUS:{l:"Status"},
   ITEM_CATEGORY:{l:"Category"}, COST_KIND:{l:"Cost source"},
   ESTIMATED_VALUE:{l:"Est value",t:"usd"}, PURCHASE_COST:{l:"Purchase cost",t:"usd"},
   SOLD_PRICE:{l:"Sold price",t:"usd"}, SOLD_VS_EV:{l:"Sold price vs. EV",t:"usd"},
@@ -854,7 +856,8 @@ const FDERIVED={
   /* completed lots carry no block column; the block is looked up by auction
      id the same way the BLOCK cell does, so filtering and the table agree */
   PREMIER_BLOCK:{l:"Block",t:"text",need:["AUCTION_URL"],
-    f:r=>{const id=auctionIdOf(r); return (id&&PREMIER&&PREMIER[id])||"standard";}}
+    f:r=>{ if(r.PREMIER_BLOCK&&r.PREMIER_BLOCK!=="standard") return r.PREMIER_BLOCK;
+           const id=auctionIdOf(r); return (id&&PREMIER&&PREMIER[id])||"standard"; }}
 };
 const fval=(r,k)=>{
   const d=FDERIVED[k];
@@ -1385,7 +1388,7 @@ async function ensureBook(){
   /* the book exists to answer rules, and a rule can ask about any of the
      attribute fields, so this one does wait for them */
   const [book]=await Promise.all([bookPages(API),premierBlocks(),evFixes()]);
-  applyEvFixes(book.rows); nameGraders(book.rows);
+  applyEvFixes(book.rows); nameGraders(book.rows); markPremier(book);
   S.book=book;
   buildFields("lots",book.columns.concat(EXTRA_CARD_FIELDS),book.rows);
   return book;
@@ -1420,7 +1423,7 @@ async function loadPage(){
      have taken 19 seconds — the table used to sit behind that before drawing
      a single row. It draws first now and they land into it. */
   await Promise.all([premierBlocks(),evFixes()]);
-  applyEvFixes(b.rows); nameGraders(b.rows);
+  applyEvFixes(b.rows); nameGraders(b.rows); markPremier(b);
   S.rows=b.rows; S.meta=b; S.view=null;
   buildFields("lots",(b.columns||[]).concat(EXTRA_CARD_FIELDS),b.rows);
   syncFilterUI("lots","#lotFilt","#lotChips",()=>{S.page=1;load();});
@@ -1507,6 +1510,25 @@ function dupWire(t,redo){
     if(!(n>=1)) return;                       /* mid-edit, or cleared: wait for a number */
     const st=dupState(t); st.keep=n; setDupState(t,st); redo();
   };
+}
+
+/* IS_PREMIER: whether an auction is in a premier block. The endpoints send
+   it; this fills it in for a row that arrives without it (an answer cached
+   from before the column existed) from the block name, or for a sale from
+   the block lookup, so the column, the filter and the sort always have it.
+   A waiting card is in no auction, so it gets no answer at all. */
+function markPremier(book){
+  const rows=book.rows||[];
+  rows.forEach(r=>{
+    if(r.IS_PREMIER!==undefined&&r.IS_PREMIER!==null){ r.IS_PREMIER=r.IS_PREMIER===true||r.IS_PREMIER==="true"; return; }
+    let blk=r.PREMIER_BLOCK;
+    if(blk===undefined&&r.AUCTION_URL!==undefined){ const id=auctionIdOf(r); blk=(id&&PREMIER&&PREMIER[id])||"standard"; }
+    if(blk!==undefined) r.IS_PREMIER=!!blk&&blk!=="standard";
+  });
+  if(book.columns&&!book.columns.includes("IS_PREMIER")&&rows.some(r=>r.IS_PREMIER!==undefined)){
+    const at=book.columns.indexOf("PREMIER_BLOCK")+1;
+    book.columns=at>0 ? book.columns.slice(0,at).concat("IS_PREMIER",book.columns.slice(at)) : book.columns.concat("IS_PREMIER");
+  }
 }
 
 /* filter, sort and page the book already in the browser */
@@ -1761,8 +1783,10 @@ function cell(row,c){
   switch(c.kind){
     case "img": return v?`<td><img class="thumb" src="${esc(v)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'" onclick="window.open('${esc(v)}','_blank')"></td>`:`<td></td>`;
     case "block":{
+      /* the row's own block name first -- it is what IS_PREMIER is read
+         from, so the two columns always agree -- then the older lookup */
       const id=auctionIdOf(row);
-      const name=id&&PREMIER?PREMIER[id]:null;
+      const name=row.PREMIER_BLOCK&&row.PREMIER_BLOCK!=="standard" ? row.PREMIER_BLOCK : (id&&PREMIER?PREMIER[id]:null);
       return `<td class="wrap">${name?esc(name):"<span style=\"opacity:.45\">standard</span>"}</td>`;
     }
     case "sport": return sportCell(v);
@@ -1805,6 +1829,13 @@ function cell(row,c){
       if(v===null||v===undefined||v==="") return `<td class="num">—</td>`;
       const n=Number(v);
       return `<td class="num ${n>=100?"pos":"neg"}">${pct2(n)}</td>`;
+    }
+    /* a plain answer in words: a tick alone leaves "no" looking like "unknown" */
+    case "yesno":{
+      if(v===null||v===undefined||v==="") return `<td>—</td>`;
+      return (v===true||v==="true")
+        ? `<td><span class="sec auctions">Yes</span></td>`
+        : `<td><span style="opacity:.5">No</span></td>`;
     }
     case "pctcell":{
       if(v===null||v===undefined||v==="") return `<td class="num">—</td>`;
@@ -2026,7 +2057,7 @@ async function exportXlsx(){
     const after=moved.filter(k=>k==="DESCRIPTION"||k in typed[0]);
     const header=keys.slice(0,3).concat(after, keys.slice(3));
 
-    const sheetName = onPipe ? ((P.cat==="card"?"Cards ":"Watches ")+(P.view==="active"?"in auction":"waiting")) : "Cards";
+    const sheetName = onPipe ? pWhat().replace(/^./,ch=>ch.toUpperCase()).slice(0,31) : "Cards";
     const ws = XLSX.utils.json_to_sheet(typed,{header});
     ws["!cols"] = header.map(k=>({wch:k==="DESCRIPTION"?64:Math.min(38,Math.max(10,k.length+2))}));
     ws["!autofilter"] = {ref: ws["!ref"]};
@@ -2061,18 +2092,33 @@ const P = {cat:"card", view:"active", page:1, sort:"", dir:"desc", meta:null, bo
    waiting one does not, so each of the four tables keeps its own rules
    rather than carrying a filter somewhere it cannot mean anything. */
 const pScope=()=>"pipe:"+P.cat+":"+P.view;
-/* PREMIER AUCTIONS is not a category the endpoint knows — it is the card
-   book cut to one showroom section, so it shares the cards' request and
-   their columns while keeping its own saved columns and rules. The section
-   is what the showroom calls Premier Auctions; a lot's premier BLOCK is a
-   different thing, attached when the lot goes live, and the two overlap
-   without matching. */
-const PREMIER_SEC="Premier Auctions";
+/* PREMIER AUCTIONS is what this account has actually put into premier
+   blocks, in the three states one can be in:
+     IN AUCTION  live lots that sit in a block -- the live book, cut to them
+     SCHEDULED   put up and approved (or awaiting approval) but not open yet.
+                 These are on no other view: not live, and no longer waiting
+                 in the marketplace either. Read from the premier requests.
+     SOLD        closed -- the completed book, cut to lots that were in a block
+   It is NOT the showroom section named "Premier Auctions", which this pill
+   used to show: that is a folder cards are filed in, and filing a card there
+   does not put it in a premier auction. */
 const apiCat=()=>P.cat==="premier"?"card":P.cat;
-const inPremier=r=>String(r.COLLECTION||"")===PREMIER_SEC;
-const pKey=()=>apiCat()+":"+P.view;
+/* the view to ask the endpoint for: only premier's second view differs */
+const apiView=()=>P.cat==="premier"&&P.view==="waiting" ? "scheduled" : P.view;
+const premLive=r=>r.IS_PREMIER===true||r.IS_PREMIER==="true"||(!!r.PREMIER_BLOCK&&r.PREMIER_BLOCK!=="standard");
+/* the scheduled and sold books hold nothing but premier; the live one holds every lot */
+const inPremier=r=>P.view==="active" ? premLive(r) : true;
+const pKey=()=>apiCat()+":"+apiView();
 const pWhat=()=>(P.cat==="premier"?"premier auctions":P.cat==="watch"?"watches":"cards")+
-               (P.view==="active"?" in auction":" waiting");
+               (P.view==="active"?" in auction":P.view==="sold"?" sold":P.cat==="premier"?" scheduled":" waiting");
+/* the second pill is WAITING for cards and watches, SCHEDULED for premier;
+   SOLD exists only for premier */
+function pViewPills(){
+  const prem=P.cat==="premier";
+  $("#pillWaitingLabel").textContent=prem?"SCHEDULED":"WAITING";
+  $("#pillSoldBtn").classList.toggle("hidden",!prem);
+  if(!P.bySection) $$(".pill-btn[data-pv]").forEach(x=>x.classList.toggle("on",x.dataset.pv===P.view));
+}
 
 /* Cards and watches share no attributes, so each category gets its own
    columns. Watches have no slab image, and no VIEW/ADMIN link — admin has no
@@ -2086,6 +2132,7 @@ const PCOLS = {
       {k:"SET_NAME",t:"SET",kind:"wrap"},
       {k:"COLLECTION",t:"SECTION",kind:"sec"},
       {k:"PREMIER_BLOCK",t:"BLOCK",kind:"wrap"},
+      {k:"IS_PREMIER",t:"IS_PREMIER",kind:"yesno",always:true},
       {k:"SPORT",t:"SPORT",kind:"sport"},
       {k:"GRADE",t:"GRADE"},
       {k:"TAG",t:"TAG"},
@@ -2139,6 +2186,7 @@ const PCOLS = {
       {k:"CONDITION",t:"CONDITION"},
       {k:"COLLECTION",t:"SECTION",kind:"sec"},
       {k:"PREMIER_BLOCK",t:"BLOCK",kind:"wrap"},
+      {k:"IS_PREMIER",t:"IS_PREMIER",kind:"yesno",always:true},
       {k:"TAG",t:"TAG"},
       {k:"END_AT",t:"CLOSES",kind:"date"},
       {k:"HOURS_LEFT",t:"HRS LEFT",kind:"hrs"},
@@ -2167,7 +2215,61 @@ const PCOLS = {
 
 /* premier auctions are cards in one section, so they offer the cards'
    columns — the saved choice is still its own, keyed by category */
-PCOLS.premier = PCOLS.card;
+PCOLS.premier = {
+  active: PCOLS.card.active,
+  /* SCHEDULED: when it opens and closes, and what it was put up at */
+  waiting:[
+    {k:"FRONT_SLAB_PICTURE_URL",t:"",kind:"img",nosort:true},
+    {k:"PLAYER_NAME",t:"PLAYER",kind:"wrap"},
+    {k:"SET_NAME",t:"SET",kind:"wrap"},
+    {k:"PREMIER_BLOCK",t:"BLOCK",kind:"wrap"},
+    {k:"SPORT",t:"SPORT",kind:"sport"},
+    {k:"GRADE",t:"GRADE"},
+    {k:"GRADING_COMPANY",t:"GRADER"},
+    {k:"START_AT",t:"OPENS",kind:"date"},
+    {k:"HOURS_TO_OPEN",t:"OPENS IN",kind:"opensin"},
+    {k:"END_AT",t:"CLOSES",kind:"date"},
+    {k:"START_PRICE",t:"START",kind:"usd"},
+    {k:"RESERVE",t:"RESERVE",kind:"usd"},
+    {k:"ESTIMATED_VALUE",t:"EST VALUE",kind:"usd"},
+    {k:"PURCHASE_COST",t:"PURCHASE COST",kind:"usd"},
+    {k:"MARGIN_AT_EV",t:"MARGIN @ EV",kind:"mgnev",nosort:true,always:true},
+    {k:"APPROVAL_STATUS",t:"APPROVAL"},
+    {k:"AUCTION_STATUS",t:"STATE"},
+    {k:"COLLECTION",t:"SECTION",kind:"sec"},
+    {k:"INSERT_NAME",t:"INSERT",kind:"wrap"},
+    {k:"YEAR",t:"YEAR"},
+    {k:"CERT_NUMBER",t:"CERT #"},
+    {k:"TAG",t:"TAG"},
+    {k:"SUBMITTED_AT",t:"PUT UP",kind:"date"},
+    {k:"PUBLIC_URL",t:"VIEW",kind:"view",nosort:true},
+    {k:"ADMIN_URL",t:"ADMIN",kind:"admin",nosort:true}
+  ],
+  /* SOLD: the sales columns, since these rows are sales */
+  sold:[
+    {k:"FRONT_SLAB_PICTURE_URL",t:"",kind:"img",nosort:true},
+    {k:"PLAYER_NAME",t:"PLAYER",kind:"wrap"},
+    {k:"SET_NAME",t:"SET",kind:"wrap"},
+    {k:"PREMIER_BLOCK",t:"BLOCK",kind:"wrap"},
+    {k:"SPORT",t:"SPORT",kind:"sport"},
+    {k:"GRADE",t:"GRADE"},
+    {k:"GRADING_COMPANY",t:"GRADER"},
+    {k:"SOLD_AT",t:"SOLD",kind:"date"},
+    {k:"PURCHASE_COST",t:"PURCHASE COST",kind:"usd"},
+    {k:"ESTIMATED_VALUE",t:"EST VALUE",kind:"usd"},
+    {k:"SOLD_PRICE",t:"SOLD PRICE",kind:"usd"},
+    {k:"SOLD_VS_EV",t:"SOLD PRICE VS. EV",kind:"signed"},
+    {k:"MARGIN",t:"PROFIT $",kind:"signed"},
+    {k:"MARGIN_PCT",t:"MARGIN %",kind:"marginpct",nosort:true,always:true},
+    {k:"TOTAL_BIDS",t:"BIDS",kind:"int"},
+    {k:"INSERT",t:"INSERT",kind:"wrap"},
+    {k:"YEAR",t:"YEAR"},
+    {k:"CERT_NUMBER",t:"CERT #"},
+    {k:"TAG",t:"TAG"},
+    {k:"PUBLIC_URL",t:"VIEW",kind:"viewcalc",nosort:true,always:true},
+    {k:"CARD_URL",t:"ADMIN",kind:"admin",nosort:true}
+  ]
+};
 
 function pCell(row,c){
   const v=row[c.k];
@@ -2204,22 +2306,32 @@ function pCell(row,c){
     const n=Number(v);
     return `<td class="num ${n<=24?"soon":""}">${n<0?"ended":fmt(n)+"h"}</td>`;
   }
+  if(c.kind==="opensin"){
+    if(v===null||v===undefined||v==="") return `<td class="num">—</td>`;
+    const n=Number(v);
+    return `<td class="num">${n<=0?"opening":n<48?fmt(n)+"h":fmt(Math.round(n/24))+" days"}</td>`;
+  }
   return cell(row,c);
 }
 
 async function pBook(cat,view){
-  cat=cat||apiCat(); view=view||P.view;
+  cat=cat||apiCat(); view=view||apiView();
   const key=cat+":"+view;
   if(P.books[key]) return P.books[key];
+  /* premier's SOLD view is not a request of its own: it is the completed
+     book, already loaded or about to be, cut to the lots that were in a block */
+  if(view==="sold"){
+    const b=await ensureBook();
+    return (P.books[key]={columns:b.columns,rows:b.rows.filter(premLive),generated:b.generated});
+  }
   /* SECTIONS asks for all four of these at once, and a pill click asks for
      one of them again — they wait on the one request rather than starting a
      second */
   if(!P.loading[key]){
     P.loading[key]=bookPages(PAPI,{view,category:cat})
       .then(book=>{
-        nameGraders(book.rows);
+        nameGraders(book.rows); markPremier(book);
         P.books[key]=book;
-        buildFields("pipe:"+(cat==="card"&&P.cat==="premier"?"premier":cat)+":"+view,book.columns,book.rows);
         return book;
       })
       .finally(()=>{ delete P.loading[key]; });
@@ -2253,6 +2365,11 @@ async function loadPipe(){
 function applyPipe(){
   const book=P.books[pKey()]; if(!book) return;
   const all=P.cat==="premier"?book.rows.filter(inPremier):book.rows;
+  /* Cards and premier share the live book, so whichever pill loaded it first
+     used to be the only one whose filter knew its fields. Built per view,
+     once per book. */
+  book._fields=book._fields||{};
+  if(!book._fields[pScope()]){ buildFields(pScope(),book.columns,book.rows); book._fields[pScope()]=1; }
   const sorted=sortRows(filterRows(all,pScope()),P.sort,P.dir);
   const rows=dedupe(sorted,"pipe");
   dupSync("pipe",sorted.length,rows.length,pNoun(1));
@@ -2282,7 +2399,13 @@ function pTotalsJS(rows,view){
       closing_24h:rows.filter(r=>numv(r.HOURS_LEFT)>=0&&numv(r.HOURS_LEFT)<=24).length
     });
   }
+  if(view==="sold"){
+    const t=totalsJS(rows);
+    return Object.assign(base,{sold:t.sold,sold_count:t.sold_count,profit:t.profit,margin:t.margin,sold_to_ev:t.sold_to_ev});
+  }
   return Object.assign(base,{
+    /* when the first of them opens -- only the scheduled view carries it */
+    opens:rows.map(r=>r.START_AT).filter(Boolean).sort((a,b)=>Date.parse(a)-Date.parse(b))[0]||null,
     relists:rows.filter(r=>numv(r.PAST_AUCTIONS)>0).length,
     margin_at_ev:base.est_value?((base.est_value-base.cost)/base.est_value)*100:null
   });
@@ -2298,21 +2421,33 @@ async function pCounts(){
   /* The open view's count is already loaded — use it rather than asking again,
      so this only fetches the other one. Three cold requests at once was both
      wasteful and the likeliest way to get a failure. */
+  if(P.cat==="premier"){
+    /* three views, three books; the live and scheduled ones are small enough
+       to read for a count, the sold one is the whole completed book, so its
+       count shows once something has loaded it */
+    try{
+      const [live,sched]=await Promise.all([pBook("card","active"),pBook("card","scheduled")]);
+      fill("active",fmt(live.rows.filter(premLive).length));
+      fill("waiting",fmt(sched.rows.length));
+    }catch(_){ fill("active","—"); fill("waiting","—"); }
+    const sold=P.books["card:sold"];
+    set("#pillSold", sold?fmt(sold.rows.length):"");
+    return;
+  }
   if(P.meta&&P.meta.ok) fill(P.view, fmt(P.meta.total));
   const other = P.view==="active" ? "waiting" : "active";
   /* if that view has been read already, its count is in memory */
   const book=P.books[apiCat()+":"+other];
   if(book){
-    fill(other, fmt((P.cat==="premier"?book.rows.filter(inPremier):book.rows).length));
+    fill(other, fmt(book.rows.length));
     return;
   }
   try{
     const q=new URLSearchParams({view:other,category:apiCat(),limit:"1"});
-    if(P.cat==="premier") q.set("COLLECTION",PREMIER_SEC);
     const r=await fetch(PAPI+"?"+q.toString());
     const b=await readJson(r);
     if(!b.ok) throw new Error(b.error||"no data");
-    fill(other, fmt(P.cat==="premier"?b.matched:b.total));
+    fill(other, fmt(b.total));
   }catch(_){
     /* show that it is unknown — a stale 0 reads as a real count */
     fill(other,"—");
@@ -2338,6 +2473,21 @@ function pKpis(b){
     out.push(tile("P/L @ BID",usd(t.pl_at_bid),`if every ${pNoun(1)} closed now`,t.pl_at_bid>=0?"good":"bad"));
     out.push(tile("MARGIN @ BID",pct(t.margin_at_bid),"bids minus cost ÷ bids",t.margin_at_bid>=0?"good":"bad"));
     out.push(tile("EST VALUE",usd(t.est_value),"book value on the block"));
+  }else if(P.cat==="premier"&&P.view==="sold"){
+    out.push(tile("SOLD",fmt(t.count),filtered?`of ${fmt(b.total)} premier sales`:"premier auctions closed"));
+    out.push(tile("SOLD FOR",usd(t.sold),"what they fetched","gold"));
+    out.push(tile("EST VALUE",usd(t.est_value),"what they were estimated at"));
+    out.push(tile("SOLD ÷ EV",pct2(t.sold_to_ev),"sold vs estimated value",t.sold_to_ev>=100?"good":"bad"));
+    out.push(tile("PURCHASE COST",usd(t.cost),"what they cost"));
+    out.push(tile("PROFIT",usd(t.profit),"sold minus cost",t.profit>=0?"good":"bad"));
+    out.push(tile("MARGIN",pct(t.margin),"profit ÷ sold",t.margin>=0?"good":"bad"));
+  }else if(P.cat==="premier"){
+    const opens=t.opens ? new Date(Date.parse(t.opens)).toLocaleString("en-US",{timeZone:PT,month:"numeric",day:"numeric",year:"2-digit",hour:"numeric",minute:"2-digit"}) : "—";
+    out.push(tile("SCHEDULED",fmt(t.count),filtered?`of ${fmt(b.total)} scheduled`:"put up, not open yet"));
+    out.push(tile("FIRST OPENS",opens,t.opens?"Pacific time":"nothing scheduled"));
+    out.push(tile("EST VALUE",usd(t.est_value),"book value scheduled","gold"));
+    out.push(tile("PURCHASE COST",usd(t.cost),"what they cost"));
+    out.push(tile("MARGIN @ EV",pct(t.margin_at_ev),"if each sold at estimate",t.margin_at_ev>=0?"good":"bad"));
   }else{
     out.push(tile("WAITING",fmt(t.count),filtered?`of ${fmt(b.total)} queued`:"in marketplace, not listed"));
     out.push(tile("EST VALUE",usd(t.est_value),"book value waiting","gold"));
@@ -2346,7 +2496,8 @@ function pKpis(b){
     out.push(tile("RELISTS",fmt(t.relists),"ran before, back in queue"));
   }
   $("#pipeKpis").innerHTML=out.join("");
-  const what=P.cat==="premier"?(P.view==="active"?"PREMIER, LIVE":"PREMIER, WAITING")
+  pViewPills();
+  const what=P.cat==="premier"?(P.view==="active"?"PREMIER, LIVE":P.view==="sold"?"PREMIER, SOLD":"PREMIER, SCHEDULED")
                               :(P.view==="active"?"LIVE "+pNoun().toUpperCase():"WAITING");
   $("#pipeHead")&&($("#pipeHead").textContent=what+" · "+fmt(b.matched)+(filtered?` of ${fmt(b.total)}`:""));
   $("#mGen").textContent=stamp(b.generated);
@@ -2394,6 +2545,7 @@ function pBlankCounts(){
   ["#pillActive","#pillWaiting","#pipeTabCount"].forEach(id=>{
     const el=$(id); if(el) el.textContent="—";
   });
+  const ps=$("#pillSold"); if(ps) ps.textContent="";
 }
 function pClear(){
   const k=$("#pipeKpis"); if(k) k.innerHTML="";
@@ -2410,6 +2562,9 @@ $$(".pill-btn[data-cat]").forEach(btn=>btn.onclick=()=>{
   if(btn.classList.contains("on")) return;
   $$(".pill-btn[data-cat]").forEach(x=>x.classList.remove("on")); btn.classList.add("on");
   P.cat=btn.dataset.cat; P.page=1; P.sort="";
+  /* SOLD is a premier view only; leaving premier from it lands on IN AUCTION */
+  if(P.cat!=="premier"&&P.view==="sold") P.view="active";
+  pViewPills();
   P.books[pKey()] ? pBlankCounts() : pClear();
   loadPipe().then(pCounts);
 });
@@ -2441,7 +2596,7 @@ $("#pipeFilt").onclick=async e=>{
   const job=startLoad("pipe:book:"+pKey(),"Reading the whole pipeline to filter it");
   try{ await pBook(); endLoad(job); }
   catch(err){ endLoad(job,false); $("#msg").innerHTML='<div class="err">Could not read the pipeline — '+esc(err.message)+'</div>'; return; }
-  openFilterPanel(pScope(), (P.cat==="card"?"CARDS":"WATCHES")+" "+(P.view==="active"?"IN AUCTION":"WAITING"),
+  openFilterPanel(pScope(), pWhat().toUpperCase(),
                   ()=>{ P.page=1; applyPipe(); });
 };
 
@@ -3208,9 +3363,22 @@ function liftLinksOnce(key, saved, byKey){
   setColPref(key,lifted);
   return lifted;
 }
+/* A saved column choice is a list of what to show, so a column added after
+   it was saved would stay hidden until someone found it in COLUMNS. IS_PREMIER
+   is put in once, beside BLOCK; after that it stays or goes as it is ticked. */
+function addPremierColOnce(key, saved, byKey){
+  if(!byKey.IS_PREMIER) return saved;
+  let first=false;
+  try{ first=localStorage.getItem("colnew:IS_PREMIER:"+key)!=="1"; if(first) localStorage.setItem("colnew:IS_PREMIER:"+key,"1"); }catch(_){}
+  if(!first||!saved||saved.includes("IS_PREMIER")) return saved;
+  const at=saved.indexOf("PREMIER_BLOCK")+1;
+  const out=at>0 ? saved.slice(0,at).concat("IS_PREMIER",saved.slice(at)) : saved.concat("IS_PREMIER");
+  setColPref(key,out);
+  return out;
+}
 function visibleCols(key, defs, available){
   const byKey={}; defs.forEach(c=>byKey[c.k]=c);
-  const saved=liftLinksOnce(key, colPref(key), byKey);
+  const saved=addPremierColOnce(key, liftLinksOnce(key, colPref(key), byKey), byKey);
   if(!saved) return orderCols(defs);
   const picked=saved
     .filter(k=>byKey[k] || (available||[]).includes(k))
