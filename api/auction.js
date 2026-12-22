@@ -241,6 +241,15 @@ async function load(force) {
       if (batch.length < PAGE) break;          // last page
     }
 
+    // IS_PREMIER says in one word what PREMIER_BLOCK says by name: whether the
+    // lot is in a premier block. Read off the column already fetched rather than
+    // asked of the warehouse a second time, and placed straight after it.
+    if (cols.includes('PREMIER_BLOCK') && !cols.includes('IS_PREMIER')) {
+      rows.forEach(r => { r.IS_PREMIER = !!r.PREMIER_BLOCK && r.PREMIER_BLOCK !== 'standard'; });
+      const at = cols.indexOf('PREMIER_BLOCK') + 1;
+      cols = cols.slice(0, at).concat('IS_PREMIER', cols.slice(at));
+    }
+
     cache.rows = rows;
     cache.cols = cols;
     cache.at = Date.now();

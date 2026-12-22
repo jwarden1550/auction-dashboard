@@ -461,6 +461,126 @@ WHERE NOT COALESCE(col._SNOWFLAKE_DELETED, FALSE)
 GROUP BY col.ID, col.NAME, col.IS_SHOEBOX
 ORDER BY COUNT(i.ID) DESC, col.ID`;
 
+/* What the account has put up for a premier auction that has not opened yet.
+
+   A premier auction starts as a request in PREMIER_AUCTIONS: the item, the
+   block it is meant for, and an approval status. Once approved it gets an
+   ordinary AUCTION row with status 'scheduled', which turns 'active' when the
+   block opens. Until then it is on neither of the other views -- 'active'
+   wants a live auction, and 'waiting' wants an item still in_marketplace,
+   which a scheduled one is not (its item is already in_auction). Measured
+   2026-12-21: two cards scheduled for the January 2027 block, on no view.
+
+   So this reads the requests themselves: not rejected or cancelled, and
+   either with no auction yet (awaiting approval, shown while its block is
+   still ahead) or with one that is still 'scheduled'. Opening and closing
+   times come from the auction when there is one, else from the block.
+
+   It is NOT the showroom section called "Premier Auctions". That is a
+   folder cards are filed in; this is what was actually submitted to a block.
+   A premier request can be a watch, so brand and model stand in for player
+   and set when there is no card row. */
+SQL.scheduled = `
+WITH cost_by_item AS (
+  SELECT ITEM_ID,
+         COALESCE(MAX_BY(PURCHASE_COST_CENTS,
+                         IFF(COALESCE(PURCHASE_COST_CENTS, 0) <> 0, CREATED_AT, NULL)),
+                  MAX_BY(PURCHASE_COST_CENTS, CREATED_AT)) AS purchase_cost_cents
+    FROM APP_PROD.PUBLIC.ITEM_COST_ACCOUNTING
+   WHERE NOT COALESCE(_SNOWFLAKE_DELETED, FALSE)
+   GROUP BY ITEM_ID
+)
+SELECT
+    pa.ID                                                           AS PREMIER_REQUEST_ID,
+    a.ID                                                            AS AUCTION_ID,
+    pa.ITEM_ID                                                      AS ITEM_ID,
+    CASE WHEN c.NUMBER IS NOT NULL THEN
+      'https://arenaclub.com/cards/'
+      || LOWER(TRIM(REGEXP_REPLACE(
+             COALESCE(c.SPORT,'') || ' ' || COALESCE(c.SET_NAME,'') || ' ' || COALESCE(c.PLAYER_NAME,''),
+             '[^A-Za-z0-9]+', '-'), '-'))
+      || '-8AC' || LPAD(c.NUMBER::STRING, 9, '0')
+    END                                                             AS PUBLIC_URL,
+    IFF(pa.ITEM_CATEGORY = 'card',
+        'https://admin.arenaclub.com/cards/' || pa.ITEM_ID || '/estimate-value', NULL) AS ADMIN_URL,
+    c.FRONT_SLAB_PICTURE_URL,
+    COALESCE(c.PLAYER_NAME, wt.BRAND_NAME)                          AS PLAYER_NAME,
+    COALESCE(c.SET_NAME, wt.MODEL)                                  AS SET_NAME,
+    c.SPORT,
+    c.OVERALL                                                       AS GRADE,
+    c."INSERT"                                                      AS INSERT_NAME,
+    c.PARALLEL_NAME,
+    i.TAG,
+    COALESCE(col.NAME, '(uncollected)')                             AS "COLLECTION",
+    col.IS_SHOEBOX,
+    pa.ITEM_CATEGORY                                                AS ITEM_CATEGORY,
+    i.STATUS                                                        AS ITEM_STATUS,
+    COALESCE(pb.NAME, '(no block)')                                 AS PREMIER_BLOCK,
+    TRUE                                                            AS IS_PREMIER,
+    pa.APPROVAL_STATUS                                              AS APPROVAL_STATUS,
+    COALESCE(a.STATUS, 'not created yet')                           AS AUCTION_STATUS,
+    CONVERT_TIMEZONE('America/Los_Angeles', COALESCE(a.START_AT, pb.STARTS_AT)) AS START_AT,
+    CONVERT_TIMEZONE('America/Los_Angeles', COALESCE(a.END_AT, pb.ENDS_AT))     AS END_AT,
+    DATEDIFF('hour', CURRENT_TIMESTAMP(), COALESCE(a.START_AT, pb.STARTS_AT))   AS HOURS_TO_OPEN,
+    CONVERT_TIMEZONE('America/Los_Angeles', pa.CREATED_AT)          AS SUBMITTED_AT,
+    ci.purchase_cost_cents / 100.0                                  AS PURCHASE_COST,
+    COALESCE(c.ESTIMATED_VALUE_CENTS, wc.ESTIMATED_VALUE_CENTS) / 100.0 AS ESTIMATED_VALUE,
+    a.START_VALUE_CENTS / 100.0                                     AS START_PRICE,
+    a.RESERVE_VALUE_CENTS / 100.0                                   AS RESERVE,
+    ev.LAST_COMP_AT                                                 AS LAST_COMPED,
+    DATEDIFF('day', ev.LAST_COMP_AT, CURRENT_DATE)                  AS COMP_AGE_DAYS,
+    c.TEAM                                                          AS TEAM,
+    c."YEAR"                                                        AS "YEAR",
+    c.GRADING_COMPANY                                               AS GRADING_COMPANY,
+    c.SET_NUMBER                                                    AS CARD_NUMBER,
+    c.NUMBER                                                        AS AC_NUMBER,
+    c.PARALLEL_NUMBER                                               AS PARALLEL_NUMBER,
+    c.PARALLEL_TOTAL                                                AS PARALLEL_TOTAL,
+    cert.CERT_NUMBER                                                AS CERT_NUMBER,
+    c.IS_ROOKIE                                                     AS IS_ROOKIE
+FROM APP_PROD.PUBLIC.PREMIER_AUCTIONS pa
+JOIN APP_PROD.PUBLIC.USERS u
+  ON u.ID = pa.USER_ID
+ AND NOT COALESCE(u._SNOWFLAKE_DELETED, FALSE)
+LEFT JOIN APP_PROD.PUBLIC.PREMIER_AUCTION_BLOCKS pb
+  ON pb.ID = pa.BLOCK_ID
+ AND NOT COALESCE(pb._SNOWFLAKE_DELETED, FALSE)
+LEFT JOIN APP_PROD.PUBLIC.AUCTION a
+  ON a.ID = pa.AUCTION_ID
+ AND NOT COALESCE(a._SNOWFLAKE_DELETED, FALSE)
+LEFT JOIN APP_PROD.PUBLIC.ITEMS i
+  ON i.ID = pa.ITEM_ID
+ AND NOT COALESCE(i._SNOWFLAKE_DELETED, FALSE)
+LEFT JOIN APP_PROD.PUBLIC.COLLECTIONS col
+  ON col.ID = i.COLLECTION_ID
+ AND NOT COALESCE(col._SNOWFLAKE_DELETED, FALSE)
+LEFT JOIN APP_PROD.ADMIN.CARDS c
+  ON c.ID = pa.ITEM_ID
+ AND NOT COALESCE(c._SNOWFLAKE_DELETED, FALSE)
+LEFT JOIN APP_PROD.ADMIN.WATCH_TYPES wt      ON wt.ID = i.WATCH_TYPE_ID
+LEFT JOIN APP_PROD.ADMIN.WATCH_CONDITIONS wc ON wc.ID = i.WATCH_CONDITION_ID
+LEFT JOIN (
+  SELECT CARD_ID, MAX_BY(CERT_NUMBER, CREATED_AT) AS CERT_NUMBER
+    FROM APP_PROD.ADMIN.CARD_CERT_NUMBER
+   WHERE NOT COALESCE(_SNOWFLAKE_DELETED, FALSE)
+   GROUP BY CARD_ID
+) cert ON cert.CARD_ID = pa.ITEM_ID
+LEFT JOIN cost_by_item ci ON ci.ITEM_ID = pa.ITEM_ID
+LEFT JOIN (
+  SELECT CARD_ID, MAX(CREATED_AT::timestamp) AS LAST_COMP_AT
+    FROM APP_PROD.ADMIN.TASKS
+   WHERE SKILL_KIND = 'estimate_value'
+   GROUP BY CARD_ID
+) ev ON ev.CARD_ID = pa.ITEM_ID
+WHERE NOT COALESCE(pa._SNOWFLAKE_DELETED, FALSE)
+  AND u.EMAIL = '{{ACCOUNT}}'
+  AND pa.APPROVAL_STATUS NOT IN ('rejected', 'cancelled')
+  AND COALESCE(a.STATUS, 'scheduled') = 'scheduled'
+  AND (pb.ID IS NULL OR pb.CANCELLED_AT IS NULL)
+  AND (a.ID IS NOT NULL OR pb.ENDS_AT > CURRENT_TIMESTAMP())
+QUALIFY ROW_NUMBER() OVER (PARTITION BY pa.ID ORDER BY pa.ID) = 1
+ORDER BY COALESCE(a.START_AT, pb.STARTS_AT), pa.ID`;
+
 const BY_CATEGORY = { card: SQL, watch: WATCH_SQL };
 
 const cache = {};
@@ -536,6 +656,15 @@ async function loadNow(view, force, category, key) {
     });
     rows = rows.concat(batch);
     if (batch.length < PAGE) break;       // last page
+  }
+
+  // IS_PREMIER says in one word what PREMIER_BLOCK says by name: whether the
+  // lot is in a premier block. Read off the column already fetched rather than
+  // asked of the warehouse a second time, and placed straight after it.
+  if (cols.includes('PREMIER_BLOCK') && !cols.includes('IS_PREMIER')) {
+    rows.forEach(r => { r.IS_PREMIER = !!r.PREMIER_BLOCK && r.PREMIER_BLOCK !== 'standard'; });
+    const at = cols.indexOf('PREMIER_BLOCK') + 1;
+    cols = cols.slice(0, at).concat('IS_PREMIER', cols.slice(at));
   }
 
   cache[key] = { at: Date.now(), rows, cols };
