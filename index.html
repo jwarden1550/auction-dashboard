@@ -1375,21 +1375,30 @@ function startLoad(key,label){
   const what=box.querySelector(".lwhat"), left=box.querySelector(".lleft"), track=box.querySelector(".ltrack");
   /* a job that is not the tab's ordinary load keeps the words it was given */
   const own=/filter|spreadsheet|section|draft/i.test(label);
-  const job={key,label,note:own?label:look.doing,detail:"",est:estimateFor(key),at:Date.now(),box,timer:null,mode:""};
+  const job={key,label,note:own?label:look.doing,frac:null,est:estimateFor(key),at:Date.now(),box,timer:null,mode:""};
   job.draw=()=>{
     const ms=Date.now()-job.at;
     let right, mode;
     if(!job.est){ right = ms>1200 ? secs(ms)+"s" : ""; mode="i"; }
     else if(ms<job.est){ right = "about "+secs(job.est-ms)+"s left"; mode="u"; }
     else{ right = "longer than usual · "+secs(ms)+"s"; mode="i"; }
-    what.textContent=job.note+(job.detail?" · "+job.detail:"");
+    /* How far along, as a bar and nothing else -- no page or row counts.
+       What has actually arrived is the better measure, so once the load
+       reports it the bar follows that, and never slips back behind the
+       estimate from past loads. */
+    let pctDone=null;
+    if(job.frac!==null) pctDone=Math.max(job.frac*100, job.est&&ms<job.est ? (ms/job.est)*100 : 0);
+    else if(mode==="u") pctDone=(ms/job.est)*100;
+    if(pctDone!==null) mode="u";
+    what.textContent=job.note;
     left.textContent=right;
     left.classList.toggle("over",!!(job.est&&ms>=job.est));
     if(mode!==job.mode){ track.innerHTML=mode==="u"?"<u></u>":"<i></i>"; job.mode=mode; }
-    if(mode==="u") track.firstChild.style.width=Math.min(97,(ms/job.est)*100).toFixed(1)+"%";
+    if(mode==="u") track.firstChild.style.width=Math.min(97,pctDone).toFixed(1)+"%";
   };
-  /* progress from whatever is loading: "page 3 of 7" rides behind the tab's own words */
-  job.say=t=>{ job.detail=t; job.draw(); };
+  /* a load that knows how far it has got says so, as a fraction */
+  job.progress=f=>{ job.frac=Math.max(job.frac||0,Math.min(1,f)); job.draw(); };
+  job.say=t=>{ job.note=t; job.draw(); };
   job.draw();
   job.timer=setInterval(job.draw,250);
   LOADBOX=job;
@@ -1440,11 +1449,11 @@ async function bookPages(url, extra){
   const first=await get(0,false);
   const pages=Math.max(1,first.pages||1);
   let done=1;
-  if(LOADBOX&&pages>1) LOADBOX.say(`${fmt(first.total||0)} rows, page 1 of ${pages}`);
+  if(LOADBOX&&pages>1) LOADBOX.progress(1/pages);
   const rest=await Promise.all(Array.from({length:pages-1},(_,i)=>
     get((i+1)*BOOKPAGE,true).then(b=>{
       done++;
-      if(LOADBOX) LOADBOX.say(`page ${done} of ${pages}`);
+      if(LOADBOX) LOADBOX.progress(done/pages);
       return b;
     })));
   const rows=(first.rows||[]).slice();
