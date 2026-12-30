@@ -469,14 +469,12 @@ tr.rzoff td.rzpick{opacity:1}
 .ltrack{height:4px;background:var(--line);border-radius:3px;overflow:hidden}
 .ltrack i{display:block;height:100%;width:30%;background:var(--acc);animation:sl 1.1s infinite ease-in-out}
 .ltrack u{display:block;height:100%;background:var(--acc);transition:width .3s linear}
-/* One card per tab, told apart at a glance: its name, its colour, and a
+/* One card per tab, told apart at a glance: its name and a
    small moving figure of what that tab does -- lots going under the hammer,
    cards moving down a line, columns being measured, a page being written. */
 .loading{--acc:var(--green);width:min(460px,92vw);padding:14px 16px 15px;border-color:var(--acc-dim,var(--line))}
-.loading.lt-lots{--acc:var(--green);--acc-dim:var(--green-dim)}
-.loading.lt-pipe{--acc:var(--blue);--acc-dim:var(--blue-dim)}
-.loading.lt-rs{--acc:var(--gold);--acc-dim:var(--gold-dim)}
-.loading.lt-rp{--acc:#c9a6ff;--acc-dim:#4a3a66}
+/* all four in the dashboard's green: the name and the figure tell them apart */
+.loading{--acc-dim:var(--green-dim)}
 .loading .ltop{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:12px}
 .loading .ltag{font-family:var(--display);font-weight:800;font-size:17px;letter-spacing:1.5px;color:var(--acc)}
 .lfig{height:26px;display:flex;align-items:flex-end;gap:4px}
