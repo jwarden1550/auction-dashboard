@@ -3258,22 +3258,56 @@ $("#rsBack").onclick=()=>{ RS.into=null; renderResearchList(); };
    A report is kept once drafted, as the figures it was drafted from, so
    opening it again shows what was true when it was run rather than
    re-reading a book that has since moved. One per month; running a month
-   again replaces it. They are kept in this browser (localStorage) -- the
-   dashboard has no store of its own to keep them in for everyone.
+   again replaces it. They are kept for everyone through /api/reports (a
+   private file store); this browser holds a copy so the tab opens at once,
+   and is the fallback if the store cannot be reached.
 
    Figures follow the rest of the dashboard: SOLD ÷ EV is a ratio of sums
    over sales carrying an estimate. Read-only. */
 const RP={cur:null};
 const RP_KEY="auctiondash.reports";
 const RP_MIN=5;      /* sales a group needs before a sentence will call it best or worst */
-function rpList(){ try{ return JSON.parse(localStorage.getItem(RP_KEY))||[]; }catch(_){ return []; } }
-function rpStore(list){
-  /* newest first; if the browser's store is full, let the oldest go */
-  let l=list.slice();
-  while(l.length){
-    try{ localStorage.setItem(RP_KEY,JSON.stringify(l)); return true; }catch(_){ l.pop(); }
-  }
-  return false;
+const RAPI = LOCAL ? null : "/api/reports";
+const rpNewest=list=>list.slice().sort((a,b)=>b.month.localeCompare(a.month));
+function rpLocal(){ try{ return (JSON.parse(localStorage.getItem(RP_KEY))||[]).filter(x=>x&&x.month); }catch(_){ return []; } }
+function rpCache(list){ try{ localStorage.setItem(RP_KEY,JSON.stringify(list)); }catch(_){} }
+/* what is known now: the shared list once it has been read, this browser's copy until then */
+function rpList(){ return RP.list || rpLocal(); }
+async function rpPost(rep){
+  const r=await fetch(RAPI,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(rep)});
+  const b=await readJson(r);
+  if(!b.ok) throw new Error(b.error||"the report was not saved");
+}
+/* Read the shared list. A report this browser drafted before reports were
+   shared exists nowhere else, so it is sent up rather than left behind. */
+async function rpFetch(){
+  const local=rpLocal();
+  if(!RAPI){ RP.list=local; RP.shared=false; return; }
+  try{
+    const b=await readJson(await fetch(RAPI));
+    if(!b.ok) throw new Error(b.error||"no answer");
+    const have=new Set(b.reports.map(x=>x.month));
+    for(const rep of local.filter(x=>!have.has(x.month))){
+      try{ await rpPost(rep); b.reports.push(rep); }catch(_){}
+    }
+    RP.list=rpNewest(b.reports); RP.shared=true; RP.why="";
+    rpCache(RP.list);
+  }catch(e){ RP.list=local; RP.shared=false; RP.why=e.message; }
+}
+/* keep one: "shared" when everyone can now see it, "local" when only this browser has it */
+async function rpKeep(rep){
+  RP.list=rpNewest([rep].concat(rpList().filter(x=>x.month!==rep.month)));
+  rpCache(RP.list);
+  if(!RAPI) return "local";
+  try{ await rpPost(rep); RP.shared=true; RP.why=""; return "shared"; }
+  catch(e){ RP.why=e.message; return "local"; }
+}
+async function rpDrop(month){
+  RP.list=rpList().filter(x=>x.month!==month);
+  rpCache(RP.list);
+  if(!RAPI) return;
+  try{ const b=await readJson(await fetch(RAPI+"?month="+encodeURIComponent(month),{method:"DELETE"})); if(!b.ok) throw new Error(b.error); }
+  catch(e){ $("#msg").innerHTML='<div class="err">Removed here, but the shared copy could not be removed — '+esc(e.message)+'</div>'; }
 }
 const rpMonthName=m=>{ const [y,mo]=m.split("-").map(Number); return new Date(Date.UTC(y,mo-1,1)).toLocaleString("en-US",{timeZone:"UTC",month:"long",year:"numeric"}); };
 const rpPrevMonth=m=>{ const [y,mo]=m.split("-").map(Number); const d=new Date(Date.UTC(y,mo-2,1)); return d.toISOString().slice(0,7); };
@@ -3417,8 +3451,7 @@ async function rpRun(month){
       {t:"THE TEN BIGGEST MISSES",head:RP_SALEHEAD,fmt:RP_SALEFMT,rows:lists.miss},
       {t:"THE TEN BIGGEST BEATS",head:RP_SALEHEAD,fmt:RP_SALEFMT,rows:lists.beat}
     ].filter(x=>x.rows.length)};
-  const kept=rpStore([rep].concat(rpList().filter(x=>x.month!==month)).sort((a,b)=>b.month.localeCompare(a.month)));
-  rep._kept=kept;
+  RP.kept=await rpKeep(rep);
   return rep;
 }
 
@@ -3460,7 +3493,7 @@ function rpRender(rep){
       `<tbody>${t.rows.map(r=>"<tr>"+r.map((v,i)=>rpCellOf(v,t.fmt[i])).join("")+"</tr>").join("")}</tbody></table></div></div></div>`).join("");
   $("#rpNote").textContent=
     "The figures are as they stood when the report was drafted; run the month again to refresh them. In the tables, CARDS, EST VALUE, SOLD FOR and SOLD ÷ EV count the sales carrying an estimate; the tiles and the opening paragraphs count every sale. "+
-    "Reports are kept in this browser, so they will not appear on another computer.";
+    (RP.shared===false&&RAPI ? "The shared store could not be reached, so this is this browser's copy." : "Reports are saved for everyone who uses the dashboard; deleting one removes it for everyone.");
   rpSyncPicker();
 }
 
@@ -3481,15 +3514,22 @@ async function rpOpen(month,force){
   if(saved&&!force){ rpRender(saved); return; }
   $("#rpKpis").innerHTML=""; $("#rpBody").innerHTML=`<p class="note">Drafting ${esc(rpMonthName(month))}…</p>`;
   const rep=await rpRun(month);
-  if(rep){ rpRender(rep); if(!rep._kept) $("#msg").innerHTML='<div class="err">The report was drafted but this browser had no room to keep it.</div>'; }
+  if(rep){
+    rpRender(rep);
+    if(RAPI&&RP.kept!=="shared") $("#msg").innerHTML='<div class="err">The report was drafted and is kept in this browser, but could not be saved for everyone — '+esc(RP.why||"the store did not answer")+'</div>';
+  }
   else rpSyncPicker();
 }
 /* opening the tab: show the newest kept report at once; then, once the book
    is in, draft the last finished month if nobody has yet -- a monthly report
    that waits to be asked for tends not to get written */
 async function loadReport(){
+  /* this browser's copy first, so there is something to read while the shared list comes in */
+  const mine=rpLocal();
+  if(mine.length&&!RP.cur) rpRender(rpNewest(mine)[0]);
+  await rpFetch();
   const list=rpList();
-  if(list.length&&!RP.cur) rpRender(list[0]);
+  if(list.length) rpRender(RP.cur&&list.find(x=>x.month===RP.cur.month) || list[0]);
   try{ await ensureBook(); }catch(_){ return; }
   rpSyncPicker();
   const now=ptDay(new Date()).slice(0,7), last=rpPrevMonth(now);
@@ -3500,8 +3540,8 @@ async function loadReport(){
 $("#rpMonth").onchange=()=>{ const m=$("#rpMonth").value; const saved=rpList().find(x=>x.month===m);
   if(saved) rpRender(saved); else { RP.cur=null; $("#rpKpis").innerHTML=""; $("#rpBody").innerHTML=`<p class="note">No report kept for ${esc(rpMonthName(m))}. Press RUN REPORT to draft it.</p>`; rpSyncPicker(); } };
 $("#rpRun").onclick=()=>{ const m=$("#rpMonth").value; if(m) rpOpen(m,true); };
-$("#rpDelete").onclick=()=>{ const m=$("#rpMonth").value;
-  rpStore(rpList().filter(x=>x.month!==m)); RP.cur=null;
+$("#rpDelete").onclick=async()=>{ const m=$("#rpMonth").value;
+  await rpDrop(m); RP.cur=null;
   $("#rpKpis").innerHTML=""; $("#rpBody").innerHTML=`<p class="note">The report for ${esc(rpMonthName(m))} was removed.</p>`; rpSyncPicker(); };
 
 /* ---------- SOLD ÷ EV ----------
