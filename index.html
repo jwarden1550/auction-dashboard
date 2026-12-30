@@ -484,6 +484,17 @@ tr.rzoff td.rzpick{opacity:1}
 .rsctl .colbtn.out{color:var(--red);border-color:var(--red-dim);text-decoration:line-through}
 #rsTbl tbody tr:hover td{background:var(--panel-2)}
 .also{display:inline-block;border:1px solid var(--line);border-radius:5px;padding:0 5px;font-size:10.5px;opacity:.7;margin-left:6px;cursor:help;white-space:nowrap}
+
+/* report */
+.rptext p{max-width:920px;line-height:1.8;font-size:14px;margin:0 0 14px}
+.rptext p:last-child{margin-bottom:0}
+.rptbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.rptbl th{padding:9px 11px;font-size:10.5px;letter-spacing:1.3px;white-space:nowrap;cursor:default;text-align:right}
+.rptbl th:first-child{text-align:left}
+.rptbl td{padding:8px 11px;border-bottom:1px solid var(--line-soft);white-space:nowrap;text-align:right}
+.rptbl td.wrap{white-space:normal;min-width:200px;max-width:420px;text-align:left}
+.rptbl td:nth-child(2){text-align:right}
+.rptbl tbody tr:hover td{background:var(--panel-2)}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
@@ -502,6 +513,7 @@ tr.rzoff td.rzpick{opacity:1}
     <button class="tab on" data-page="lots">SALES</button>
     <button class="tab" data-page="pipe">PIPELINE <span class="count" id="pipeTabCount"></span></button>
     <button class="tab" data-page="rs">RESEARCH</button>
+    <button class="tab" data-page="rp">REPORT</button>
   </div>
   <div class="tabtools">
     <span class="pulled" id="mGen" title="These views are cached briefly, so this is when the data itself was read"></span>
@@ -675,6 +687,21 @@ tr.rzoff td.rzpick{opacity:1}
     </div>
   </div>
   <p class="note" id="rsNote"></p>
+</div>
+
+<!-- ============ REPORT ============ -->
+<div id="page-rp" class="hidden">
+  <div class="card" style="margin-top:16px">
+    <div class="card-h"><span>MONTHLY REPORT</span>
+      <span class="hbtns">
+        <select id="rpMonth" style="padding:7px 10px;font-size:12px"></select>
+        <button class="btn" id="rpRun">RUN REPORT</button>
+        <button class="colbtn hidden" id="rpDelete" title="Remove the kept report for this month">DELETE</button>
+      </span></div>
+  </div>
+  <div class="kpis" id="rpKpis" style="margin-top:16px"></div>
+  <div id="rpBody"></div>
+  <p class="note" id="rpNote"></p>
 </div>
 
 <div id="msg"></div>
@@ -3217,6 +3244,266 @@ $$("#rsPresets button").forEach(b=>b.onclick=()=>{
 $("#rsCutBy").onchange=()=>{ RS.cut=$("#rsCutBy").value; renderResearchOne(); };
 $("#rsBack").onclick=()=>{ RS.into=null; renderResearchList(); };
 
+/* ---------- REPORT ----------
+   A written monthly report on the account's auctions: what closed in a
+   calendar month, how it did against estimate and against cost, how that
+   compares with the month before, and the same question asked across the
+   ways the house is cut -- sports vs TCG, sport, grading company, grade,
+   estimate band, premier vs standard, premier block, player, insert -- then
+   the sales that stood out and what is in the pipeline when it was run.
+
+   The words are drafted from the figures by rule, not by a model: every
+   sentence states a number that is in a table underneath it.
+
+   A report is kept once drafted, as the figures it was drafted from, so
+   opening it again shows what was true when it was run rather than
+   re-reading a book that has since moved. One per month; running a month
+   again replaces it. They are kept in this browser (localStorage) -- the
+   dashboard has no store of its own to keep them in for everyone.
+
+   Figures follow the rest of the dashboard: SOLD ÷ EV is a ratio of sums
+   over sales carrying an estimate. Read-only. */
+const RP={cur:null};
+const RP_KEY="auctiondash.reports";
+const RP_MIN=5;      /* sales a group needs before a sentence will call it best or worst */
+function rpList(){ try{ return JSON.parse(localStorage.getItem(RP_KEY))||[]; }catch(_){ return []; } }
+function rpStore(list){
+  /* newest first; if the browser's store is full, let the oldest go */
+  let l=list.slice();
+  while(l.length){
+    try{ localStorage.setItem(RP_KEY,JSON.stringify(l)); return true; }catch(_){ l.pop(); }
+  }
+  return false;
+}
+const rpMonthName=m=>{ const [y,mo]=m.split("-").map(Number); return new Date(Date.UTC(y,mo-1,1)).toLocaleString("en-US",{timeZone:"UTC",month:"long",year:"numeric"}); };
+const rpPrevMonth=m=>{ const [y,mo]=m.split("-").map(Number); const d=new Date(Date.UTC(y,mo-2,1)); return d.toISOString().slice(0,7); };
+const rpMonthOf=r=>String(r.SOLD_AT||"").slice(0,7);
+
+function rpTotals(rows){
+  let n=0,sold=0,cost=0,ev=0,evSold=0,bids=0,noEv=0;
+  rows.forEach(r=>{
+    n++; const s=numv(r.SOLD_PRICE), e=numv(r.ESTIMATED_VALUE);
+    sold+=s; cost+=numv(r.PURCHASE_COST); bids+=numv(r.TOTAL_BIDS);
+    if(e){ ev+=e; evSold+=s; } else noEv++;
+  });
+  return {n,sold,cost,ev,evSold,bids,noEv, pct:ev?(evSold/ev)*100:null, profit:sold-cost,
+          margin:sold?((sold-cost)/sold)*100:null, avg:n?sold/n:null, bpc:n?bids/n:null};
+}
+/* one cut of the month, as rows a table can print: label, cards, estimate,
+   sold, ratio, distance from the month's own figure, margin, average, bids */
+function rpCut(rows,dim,base,order){
+  let g=rsGroup(rows,[],dim,base,[]).filter(o=>o.n);
+  if(order) g.sort((a,b)=>order.indexOf(a.label)-order.indexOf(b.label));
+  else rsSort(g,"sold","desc");
+  return g.map(o=>[o.label,o.n,o.ev,o.sold,o.pct,o.vs,o.margin,o.avg,o.bpc]);
+}
+const RP_CUTHEAD=["","CARDS","EST VALUE","SOLD FOR","SOLD ÷ EV","VS THE MONTH","MARGIN","AVG SOLD","BIDS / CARD"];
+const RP_CUTFMT=["text","int","usd","usd","ratio","pts","pc","usd","dec"];
+const RP_SALEHEAD=["CARD","BLOCK","EST VALUE","SOLD","VS EV","SOLD ÷ EV","BIDS","SOLD ON"];
+const RP_SALEFMT=["text","text","usd","usd","signed","ratio","int","day"];
+const rpSale=r=>{
+  const got=numv(r.SOLD_PRICE), ev=numv(r.ESTIMATED_VALUE);
+  return [cardDescription(r)||String(r.PLAYER_NAME||"(unnamed)"), r.IS_PREMIER?String(r.PREMIER_BLOCK||"premier"):"standard",
+          ev||null, got, ev?got-ev:null, ev?(got/ev)*100:null, numv(r.TOTAL_BIDS), String(r.SOLD_AT||"").slice(0,10)];
+};
+
+/* ---- the drafting: sentences from the figures ---- */
+function rpDraft(month,T,P,cuts,lists,pipe){
+  const out=[], name=rpMonthName(month), up=(a,b)=>a>b?"up":"down";
+  const pts=v=>(v>0?"+":"")+v.toFixed(1)+" points";
+  const pick=(rows,best)=>{ const ok=rows.filter(r=>r[1]>=RP_MIN&&r[4]!==null); if(!ok.length) return null;
+    return ok.reduce((a,b)=>(best?b[4]>a[4]:b[4]<a[4])?b:a); };
+
+  let s=`In ${name} the account closed ${fmt(T.n)} auctions for ${usd(T.sold)}.`;
+  if(T.pct!==null) s+=` Against ${usd(T.ev)} of estimated value they sold for ${pct2(T.pct)} of estimate.`;
+  if(P&&P.n){
+    s+=` ${rpMonthName(rpPrevMonth(month))} closed ${fmt(P.n)} for ${usd(P.sold)}`;
+    if(P.pct!==null&&T.pct!==null) s+=` at ${pct2(P.pct)} of estimate, so the share of estimate is ${up(T.pct,P.pct)} ${Math.abs(T.pct-P.pct).toFixed(1)} points and sales are ${up(T.sold,P.sold)} ${usd(Math.abs(T.sold-P.sold))}.`;
+    else s+=`.`;
+  } else s+=` There are no sales in the month before to compare it with.`;
+  out.push(s);
+
+  s=`Those cards cost ${usd(T.cost)} to acquire, so the month ${T.profit>=0?"made":"lost"} ${usd(Math.abs(T.profit))} on them, a margin of ${pct2(T.margin)} on sales.`;
+  s+=` The average card sold for ${usd(T.avg)} and drew ${T.bpc.toFixed(1)} bids.`;
+  if(T.noEv) s+=` ${fmt(T.noEv)} of the ${fmt(T.n)} carry no estimate; they count in the sales and the margin but not in any share-of-estimate figure.`;
+  out.push(s);
+
+  const kind=cuts.kind;
+  if(kind.length>1){
+    s=kind.map(r=>`${r[0]==="SPORTS"?"Sports":r[0]==="TCG"?"TCG":"Other"} was ${fmt(r[1])} cards (${pct2(T.n?r[1]/T.n*100:0)} of the month) selling for ${usd(r[3])} at ${r[4]===null?"no estimate":pct2(r[4])+" of estimate"}`).join("; ")+".";
+    out.push(s);
+  }
+  const bs=pick(cuts.sport,true), ws=pick(cuts.sport,false);
+  if(bs&&ws&&bs[0]!==ws[0]) out.push(`By sport, ${bs[0]} did best against estimate at ${pct2(bs[4])} over ${fmt(bs[1])} cards, and ${ws[0]} did worst at ${pct2(ws[4])} over ${fmt(ws[1])}. The largest by sales was ${cuts.sport[0][0]} with ${usd(cuts.sport[0][3])}.`);
+  const bg=pick(cuts.grader,true), wg=pick(cuts.grader,false);
+  if(bg&&wg&&bg[0]!==wg[0]) out.push(`By grading company, ${bg[0]} slabs sold for ${pct2(bg[4])} of estimate (${fmt(bg[1])} cards) and ${wg[0]} for ${pct2(wg[4])} (${fmt(wg[1])} cards).`);
+  const bb=pick(cuts.band,true), wb=pick(cuts.band,false);
+  if(bb&&wb&&bb[0]!==wb[0]) out.push(`By estimate, cards in the ${bb[0]} band came closest to their estimate at ${pct2(bb[4])}; the ${wb[0]} band was furthest at ${pct2(wb[4])}.`);
+
+  const prem=cuts.premier.find(r=>r[0]==="Premier"), std=cuts.premier.find(r=>r[0]==="Standard");
+  if(prem&&std&&prem[4]!==null&&std[4]!==null)
+    out.push(`${fmt(prem[1])} of the cards sold through premier blocks, for ${usd(prem[3])} at ${pct2(prem[4])} of estimate, against ${pct2(std[4])} for the ${fmt(std[1])} sold as standard auctions — a gap of ${pts(prem[4]-std[4])}.`+
+      (cuts.block.length?` The blocks that closed in the month: ${cuts.block.map(r=>`${r[0]} (${fmt(r[1])} cards, ${r[4]===null?"no estimate":pct2(r[4])})`).join("; ")}.`:""));
+  else if(!prem) out.push(`No premier block closed in the month; every sale was a standard auction.`);
+
+  const bp=pick(cuts.player,true), wp=pick(cuts.player,false);
+  if(bp&&wp&&bp[0]!==wp[0]) out.push(`Among players with at least ${RP_MIN} sales, ${bp[0]} sold best against estimate (${pct2(bp[4])} over ${fmt(bp[1])} cards) and ${wp[0]} worst (${pct2(wp[4])} over ${fmt(wp[1])}). ${cuts.player[0][0]} brought in the most money, ${usd(cuts.player[0][3])}.`);
+
+  if(lists.top.length){
+    const t=lists.top[0]; s=`The largest sale was ${t[0]} at ${usd(t[3])}`+(t[5]!==null?`, ${pct2(t[5])} of its estimate.`:`.`);
+    if(lists.miss.length){ const m=lists.miss[0]; s+=` The biggest miss was ${m[0]}, which sold for ${usd(m[3])} against an estimate of ${usd(m[2])}, ${usd(Math.abs(m[4]))} short.`; }
+    if(lists.beat.length&&lists.beat[0][4]>0){ const b=lists.beat[0]; s+=` The biggest beat was ${b[0]}, ${usd(b[4])} over its estimate.`; }
+    out.push(s);
+  }
+  if(pipe) out.push(`When this report was run, ${fmt(pipe.live)} cards were in auction with ${usd(pipe.liveBid)} bid on them, ${fmt(pipe.waiting)} were waiting to be listed (${usd(pipe.waitingEv)} of estimate), and ${fmt(pipe.scheduled)} ${pipe.scheduled===1?"was":"were"} scheduled for a premier block that has not opened.`);
+  return out;
+}
+
+/* ---- running one month ---- */
+async function rpRun(month){
+  const job=startLoad("lots:book","Reading every sale to draft the report");
+  try{ await ensureBook(); endLoad(job); }
+  catch(e){ endLoad(job,false); $("#msg").innerHTML='<div class="err">Could not read the book — '+esc(e.message)+'</div>'; return null; }
+  const all=S.book.rows;
+  const rows=all.filter(r=>rpMonthOf(r)===month);
+  if(!rows.length){ $("#rpBody").innerHTML=`<p class="note">No auctions closed in ${esc(rpMonthName(month))}.</p>`; return null; }
+  const prev=all.filter(r=>rpMonthOf(r)===rpPrevMonth(month));
+  const T=rpTotals(rows), P=prev.length?rpTotals(prev):null, base=T.pct;
+
+  const premRows=rows.map(r=>Object.assign({},r,{_PREM:r.IS_PREMIER?"Premier":"Standard"}));
+  const premCut=["Premier","Standard"].map(k=>{ const t=rpTotals(premRows.filter(r=>r._PREM===k));
+    return t.n?[k,t.n-t.noEv,t.ev,t.evSold,t.pct,t.pct===null||base===null?null:t.pct-base,t.margin,t.avg,t.bpc]:null; }).filter(Boolean);
+  const cuts={
+    kind:rpCut(rows,"kind",base), sport:rpCut(rows,"sport",base), grader:rpCut(rows,"grader",base),
+    grade:rpCut(rows,"grade",base).slice(0,15), band:rpCut(rows,"band",base,RS_BANDS.map(b=>b.k)),
+    premier:premCut, block:rpCut(rows.filter(r=>r.IS_PREMIER),"block",base),
+    player:rpCut(rows,"player",base), insert:rpCut(rows,"insert",base).filter(r=>r[0]!=="(none)")
+  };
+  const withEv=rows.filter(r=>numv(r.ESTIMATED_VALUE));
+  const lists={
+    top: rows.slice().sort((a,b)=>numv(b.SOLD_PRICE)-numv(a.SOLD_PRICE)).slice(0,10).map(rpSale),
+    miss:withEv.slice().sort((a,b)=>(numv(a.SOLD_PRICE)-numv(a.ESTIMATED_VALUE))-(numv(b.SOLD_PRICE)-numv(b.ESTIMATED_VALUE))).slice(0,10).map(rpSale),
+    beat:withEv.slice().sort((a,b)=>(numv(b.SOLD_PRICE)-numv(b.ESTIMATED_VALUE))-(numv(a.SOLD_PRICE)-numv(a.ESTIMATED_VALUE))).slice(0,10).map(rpSale)
+  };
+  /* by week within the month, Monday to Sunday */
+  const wk={};
+  rows.forEach(r=>{ const d=new Date(String(r.SOLD_AT).slice(0,10)+"T00:00:00Z"); const off=(d.getUTCDay()+6)%7;
+    const k=new Date(d.getTime()-off*86400000).toISOString().slice(0,10); (wk[k]=wk[k]||[]).push(r); });
+  const weeks=Object.keys(wk).sort().map(k=>{ const t=rpTotals(wk[k]);
+    return ["week of "+sheetDay(k),t.n-t.noEv,t.ev,t.evSold,t.pct,t.pct===null||base===null?null:t.pct-base,t.margin,t.avg,t.bpc]; });
+
+  /* the pipeline as it stands now; the report still drafts without it */
+  let pipe=null;
+  if(PAPI){ try{
+    const [live,wait,sched]=await Promise.all([pBook("card","active"),pBook("card","waiting"),pBook("card","scheduled")]);
+    pipe={live:live.rows.length, liveBid:live.rows.reduce((a,r)=>a+numv(r.CURRENT_BID),0),
+          waiting:wait.rows.length, waitingEv:wait.rows.reduce((a,r)=>a+numv(r.ESTIMATED_VALUE),0), scheduled:sched.rows.length};
+  }catch(_){} }
+
+  const rep={v:1, month, at:new Date().toISOString(), T, P, pipe,
+    paras:rpDraft(month,T,P,cuts,lists,pipe),
+    tables:[
+      {t:"BY WEEK",head:RP_CUTHEAD,fmt:RP_CUTFMT,rows:weeks},
+      {t:"SPORTS AND TCG",head:RP_CUTHEAD,fmt:RP_CUTFMT,rows:cuts.kind},
+      {t:"BY SPORT",head:RP_CUTHEAD,fmt:RP_CUTFMT,rows:cuts.sport},
+      {t:"BY GRADING COMPANY",head:RP_CUTHEAD,fmt:RP_CUTFMT,rows:cuts.grader},
+      {t:"BY GRADE · the 15 largest",head:RP_CUTHEAD,fmt:RP_CUTFMT,rows:cuts.grade},
+      {t:"BY ESTIMATE",head:RP_CUTHEAD,fmt:RP_CUTFMT,rows:cuts.band},
+      {t:"PREMIER AND STANDARD",head:RP_CUTHEAD,fmt:RP_CUTFMT,rows:cuts.premier},
+      {t:"BY PREMIER BLOCK",head:RP_CUTHEAD,fmt:RP_CUTFMT,rows:cuts.block},
+      {t:"PLAYERS · the 20 largest by sales",head:RP_CUTHEAD,fmt:RP_CUTFMT,rows:cuts.player.slice(0,20)},
+      {t:"INSERTS · the 15 largest by sales",head:RP_CUTHEAD,fmt:RP_CUTFMT,rows:cuts.insert.slice(0,15)},
+      {t:"THE TEN LARGEST SALES",head:RP_SALEHEAD,fmt:RP_SALEFMT,rows:lists.top},
+      {t:"THE TEN BIGGEST MISSES",head:RP_SALEHEAD,fmt:RP_SALEFMT,rows:lists.miss},
+      {t:"THE TEN BIGGEST BEATS",head:RP_SALEHEAD,fmt:RP_SALEFMT,rows:lists.beat}
+    ].filter(x=>x.rows.length)};
+  const kept=rpStore([rep].concat(rpList().filter(x=>x.month!==month)).sort((a,b)=>b.month.localeCompare(a.month)));
+  rep._kept=kept;
+  return rep;
+}
+
+/* ---- showing one ---- */
+function rpCellOf(v,f){
+  if(v===null||v===undefined||v==="") return `<td class="num">—</td>`;
+  switch(f){
+    case "text":   return `<td class="wrap">${esc(v)}</td>`;
+    case "int":    return `<td class="num">${fmt(v)}</td>`;
+    case "usd":    return `<td class="num">${usdc(v)}</td>`;
+    case "signed": return `<td class="num ${v>0?"pos":v<0?"neg":""}">${usdc(v)}</td>`;
+    case "ratio":  return `<td class="num ${v>=100?"pos":"neg"}">${pct2(v)}</td>`;
+    case "pts":    return `<td class="num ${v>0?"pos":v<0?"neg":""}">${v>0?"+":""}${v.toFixed(1)} pts</td>`;
+    case "pc":     return `<td class="num ${v>0?"pos":v<0?"neg":""}">${pct2(v)}</td>`;
+    case "dec":    return `<td class="num">${v.toFixed(1)}</td>`;
+    case "day":    return `<td class="num">${sheetDay(v)}</td>`;
+  }
+  return `<td>${esc(v)}</td>`;
+}
+function rpRender(rep){
+  RP.cur=rep;
+  const T=rep.T, P=rep.P;
+  const chg=(a,b,money)=>b===null||b===undefined?"no month before":(a>=b?"up ":"down ")+(money?usd(Math.abs(a-b)):Math.abs(a-b).toFixed(1)+" pts")+" on the month before";
+  const tile=(k,v,s,cls)=>`<div class="kpi ${cls||""}"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s||""}</div></div>`;
+  $("#rpKpis").innerHTML=[
+    tile("CARDS SOLD",fmt(T.n),P?`${fmt(P.n)} the month before`:"no month before"),
+    tile("SOLD FOR",usd(T.sold),P?chg(T.sold,P.sold,true):"no month before","gold"),
+    tile("SOLD ÷ EV",T.pct===null?"—":pct2(T.pct),P&&P.pct!==null&&T.pct!==null?chg(T.pct,P.pct):`against ${usd(T.ev)} of estimate`,T.pct>=100?"good":"bad"),
+    tile("PURCHASE COST",usd(T.cost),"what they cost"),
+    tile("PROFIT",usd(T.profit),"sold minus cost",T.profit>=0?"good":"bad"),
+    tile("MARGIN",pct2(T.margin),P&&P.margin!==null?chg(T.margin,P.margin):"profit ÷ sold",T.margin>=0?"good":"bad")
+  ].join("");
+  const ran=new Date(rep.at).toLocaleString("en-US",{month:"numeric",day:"numeric",year:"2-digit",hour:"numeric",minute:"2-digit"});
+  $("#rpBody").innerHTML=
+    `<div class="card" style="margin-top:16px"><div class="card-h"><span>${esc(rpMonthName(rep.month).toUpperCase())} · AUCTION REPORT</span><span class="hint">drafted ${esc(ran)}</span></div>`+
+    `<div class="card-b rptext">${rep.paras.map(p=>`<p>${esc(p)}</p>`).join("")}</div></div>`+
+    rep.tables.map(t=>`<div class="card" style="margin-top:14px"><div class="card-h"><span>${esc(t.t)}</span></div>`+
+      `<div class="card-b" style="padding:0"><div class="tscroll"><table class="rptbl"><thead><tr>${t.head.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead>`+
+      `<tbody>${t.rows.map(r=>"<tr>"+r.map((v,i)=>rpCellOf(v,t.fmt[i])).join("")+"</tr>").join("")}</tbody></table></div></div></div>`).join("");
+  $("#rpNote").textContent=
+    "The figures are as they stood when the report was drafted; run the month again to refresh them. In the tables, CARDS, EST VALUE, SOLD FOR and SOLD ÷ EV count the sales carrying an estimate; the tiles and the opening paragraphs count every sale. "+
+    "Reports are kept in this browser, so they will not appear on another computer.";
+  rpSyncPicker();
+}
+
+/* the month picker: every month with sales, marked when a report is kept */
+function rpSyncPicker(){
+  const kept=new Set(rpList().map(x=>x.month));
+  const months=[...new Set(((S.book&&S.book.rows)||[]).map(rpMonthOf).filter(m=>/^\d{4}-\d{2}$/.test(m)))].concat([...kept]);
+  const all=[...new Set(months)].sort().reverse();
+  const sel=$("#rpMonth"), cur=(RP.cur&&RP.cur.month)||sel.value;
+  sel.innerHTML=all.map(m=>`<option value="${m}">${esc(rpMonthName(m))}${kept.has(m)?" · saved":""}</option>`).join("");
+  if(all.includes(cur)) sel.value=cur;
+  const has=kept.has(sel.value);
+  $("#rpRun").textContent=has?"RUN AGAIN":"RUN REPORT";
+  $("#rpDelete").classList.toggle("hidden",!has);
+}
+async function rpOpen(month,force){
+  const saved=rpList().find(x=>x.month===month);
+  if(saved&&!force){ rpRender(saved); return; }
+  $("#rpKpis").innerHTML=""; $("#rpBody").innerHTML=`<p class="note">Drafting ${esc(rpMonthName(month))}…</p>`;
+  const rep=await rpRun(month);
+  if(rep){ rpRender(rep); if(!rep._kept) $("#msg").innerHTML='<div class="err">The report was drafted but this browser had no room to keep it.</div>'; }
+  else rpSyncPicker();
+}
+/* opening the tab: show the newest kept report at once; then, once the book
+   is in, draft the last finished month if nobody has yet -- a monthly report
+   that waits to be asked for tends not to get written */
+async function loadReport(){
+  const list=rpList();
+  if(list.length&&!RP.cur) rpRender(list[0]);
+  try{ await ensureBook(); }catch(_){ return; }
+  rpSyncPicker();
+  const now=ptDay(new Date()).slice(0,7), last=rpPrevMonth(now);
+  const hasSales=S.book.rows.some(r=>rpMonthOf(r)===last);
+  if(hasSales&&!rpList().some(x=>x.month===last)) await rpOpen(last,true);
+  else if(!RP.cur){ const m=$("#rpMonth").value; if(m) $("#rpBody").innerHTML=`<p class="note">Choose a month and press RUN REPORT.</p>`; }
+}
+$("#rpMonth").onchange=()=>{ const m=$("#rpMonth").value; const saved=rpList().find(x=>x.month===m);
+  if(saved) rpRender(saved); else { RP.cur=null; $("#rpKpis").innerHTML=""; $("#rpBody").innerHTML=`<p class="note">No report kept for ${esc(rpMonthName(m))}. Press RUN REPORT to draft it.</p>`; rpSyncPicker(); } };
+$("#rpRun").onclick=()=>{ const m=$("#rpMonth").value; if(m) rpOpen(m,true); };
+$("#rpDelete").onclick=()=>{ const m=$("#rpMonth").value;
+  rpStore(rpList().filter(x=>x.month!==m)); RP.cur=null;
+  $("#rpKpis").innerHTML=""; $("#rpBody").innerHTML=`<p class="note">The report for ${esc(rpMonthName(m))} was removed.</p>`; rpSyncPicker(); };
+
 /* ---------- SOLD ÷ EV ----------
    The sheet's "Total Percentage": what the lots fetched against what they
    were estimated at, as one figure and then cut two ways. Confirmed against
@@ -3489,8 +3776,10 @@ $$(".tab[data-page]").forEach(b=>b.onclick=()=>{
   const pg=b.dataset.page; currentPage=pg;
   $("#page-lots").classList.toggle("hidden",pg!=="lots");
   $("#page-rs").classList.toggle("hidden",pg!=="rs");
+  $("#page-rp").classList.toggle("hidden",pg!=="rp");
   $("#page-pipe").classList.toggle("hidden",pg!=="pipe");
   if(pg==="rs") loadResearch();
+  if(pg==="rp") loadReport();
   if(pg==="pipe"){ loadPipe().then(pCounts); if(P.bySection) loadSections(); }
 });
 
@@ -3520,6 +3809,7 @@ $("#reload").onclick=async()=>{
     S.book=null; P.books={}; SEC.rows=null;
     if(currentPage==="pipe"){ await loadPipe(); pCounts(); if(P.bySection) await loadSections(); }
     else if(currentPage==="rs"){ await loadResearch(); }
+    else if(currentPage==="rp"){ await loadReport(); }
     else { await load(); }
   } finally {
     FORCE_FRESH=false; btn.disabled=false; btn.textContent=label;
