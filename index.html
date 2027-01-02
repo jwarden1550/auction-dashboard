@@ -442,9 +442,6 @@ tr.rzoff td.rzpick{opacity:1}
 .pos{color:var(--green)} .neg{color:var(--red)}
 /* SOLD ÷ EV runs on a heat scale: red under 50%, green over 100%, orange and yellow between */
 td.heat{font-weight:700}
-.heatkey{display:flex;align-items:center;gap:10px;margin:10px 0 0;font-size:11px;letter-spacing:.06em;color:var(--muted);opacity:.85}
-.heatkey i{display:block;width:220px;height:8px;border-radius:4px;
-  background:linear-gradient(90deg,#ff4d4d 0%,#ff9a3c 34%,#ffd84a 68%,#7CFF4F 100%)}
 /* With every column switched on these tables run past 4,500px. Pin the
    identity column so you can still tell which lot a cell belongs to after
    scrolling right. */
@@ -562,7 +559,6 @@ td.heat{font-weight:700}
 <div id="page-lots">
 
   <div class="kpis" id="kpis"></div>
-  <div class="heatkey" title="Colour of every SOLD ÷ EV figure: red under 50% of estimate, green over 100%, orange and yellow in between"><span>SOLD ÷ EV</span><span>50%</span><i></i><span>100%</span><span>under 50% = red · over 100% = green</span></div>
 
   <div class="card" style="margin-top:16px">
     <div class="card-h"><span><span id="lotHead">SALES</span><span class="lotfresh" id="lotFresh"></span></span>
@@ -654,7 +650,6 @@ td.heat{font-weight:700}
     <h2 id="rsCrumbTitle"></h2>
   </div>
   <div class="kpis" id="rsKpis"></div>
-  <div class="heatkey" title="Colour of every SOLD ÷ EV figure: red under 50% of estimate, green over 100%, orange and yellow in between"><span>SOLD ÷ EV</span><span>50%</span><i></i><span>100%</span><span>under 50% = red · over 100% = green</span></div>
 
   <div id="rsList">
     <div class="card" style="margin-top:16px">
@@ -738,7 +733,6 @@ td.heat{font-weight:700}
       </span></div>
   </div>
   <div class="kpis" id="rpKpis" style="margin-top:16px"></div>
-  <div class="heatkey" title="Colour of every SOLD ÷ EV figure: red under 50% of estimate, green over 100%, orange and yellow in between"><span>SOLD ÷ EV</span><span>50%</span><i></i><span>100%</span><span>under 50% = red · over 100% = green</span></div>
   <div id="rpBody"></div>
   <p class="note" id="rpNote"></p>
 </div>
