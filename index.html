@@ -440,11 +440,11 @@ tr.rzoff td.rzpick{opacity:1}
 #lotTbl td.wrap,#brkTbl td.wrap,#pipeTbl td.wrap,#secTbl td.wrap{white-space:normal;min-width:190px;max-width:330px}
 .thumb{width:34px;height:46px;object-fit:cover;background:var(--panel-2);border:1px solid var(--line);display:block;cursor:zoom-in}
 .pos{color:var(--green)} .neg{color:var(--red)}
-/* SOLD ÷ EV runs on a heat scale, cold (far under estimate) to hot (far over) */
+/* SOLD ÷ EV runs on a heat scale: red under 50%, green over 100%, orange and yellow between */
 td.heat{font-weight:700}
 .heatkey{display:flex;align-items:center;gap:10px;margin:10px 0 0;font-size:11px;letter-spacing:.06em;color:var(--muted);opacity:.85}
 .heatkey i{display:block;width:220px;height:8px;border-radius:4px;
-  background:linear-gradient(90deg,#5b7bff 0%,#35c9e0 25%,#5fe08a 42%,#ffd84a 58%,#ff9a3c 75%,#ff4d4d 100%)}
+  background:linear-gradient(90deg,#ff4d4d 0%,#ff9a3c 34%,#ffd84a 68%,#7CFF4F 100%)}
 /* With every column switched on these tables run past 4,500px. Pin the
    identity column so you can still tell which lot a cell belongs to after
    scrolling right. */
@@ -562,7 +562,7 @@ td.heat{font-weight:700}
 <div id="page-lots">
 
   <div class="kpis" id="kpis"></div>
-  <div class="heatkey" title="Colour of every SOLD ÷ EV figure: blue is far under estimate, yellow is right on it, red is far over"><span>SOLD ÷ EV</span><span>30%</span><i></i><span>170%</span><span>cold = under estimate · yellow = 100% · hot = over</span></div>
+  <div class="heatkey" title="Colour of every SOLD ÷ EV figure: red under 50% of estimate, green over 100%, orange and yellow in between"><span>SOLD ÷ EV</span><span>50%</span><i></i><span>100%</span><span>under 50% = red · over 100% = green</span></div>
 
   <div class="card" style="margin-top:16px">
     <div class="card-h"><span><span id="lotHead">SALES</span><span class="lotfresh" id="lotFresh"></span></span>
@@ -654,7 +654,7 @@ td.heat{font-weight:700}
     <h2 id="rsCrumbTitle"></h2>
   </div>
   <div class="kpis" id="rsKpis"></div>
-  <div class="heatkey" title="Colour of every SOLD ÷ EV figure: blue is far under estimate, yellow is right on it, red is far over"><span>SOLD ÷ EV</span><span>30%</span><i></i><span>170%</span><span>cold = under estimate · yellow = 100% · hot = over</span></div>
+  <div class="heatkey" title="Colour of every SOLD ÷ EV figure: red under 50% of estimate, green over 100%, orange and yellow in between"><span>SOLD ÷ EV</span><span>50%</span><i></i><span>100%</span><span>under 50% = red · over 100% = green</span></div>
 
   <div id="rsList">
     <div class="card" style="margin-top:16px">
@@ -738,7 +738,7 @@ td.heat{font-weight:700}
       </span></div>
   </div>
   <div class="kpis" id="rpKpis" style="margin-top:16px"></div>
-  <div class="heatkey" title="Colour of every SOLD ÷ EV figure: blue is far under estimate, yellow is right on it, red is far over"><span>SOLD ÷ EV</span><span>30%</span><i></i><span>170%</span><span>cold = under estimate · yellow = 100% · hot = over</span></div>
+  <div class="heatkey" title="Colour of every SOLD ÷ EV figure: red under 50% of estimate, green over 100%, orange and yellow in between"><span>SOLD ÷ EV</span><span>50%</span><i></i><span>100%</span><span>under 50% = red · over 100% = green</span></div>
   <div id="rpBody"></div>
   <p class="note" id="rpNote"></p>
 </div>
@@ -767,9 +767,9 @@ const usd=n=>(n<0?"-":"")+"$"+Math.abs(Number(n||0)).toLocaleString(undefined,{m
 const usdc=n=>(n<0?"-":"")+"$"+Math.round(Math.abs(Number(n||0))).toLocaleString("en-US");
 const exactTip=n=>{const v=Number(n||0);return v%1?` title="exactly ${v<0?"-":""}$${Math.abs(v).toFixed(2)}"`:"";};
 const pct=n=>n===null||n===undefined||isNaN(n)?"—":(n>0?"+":"")+Number(n).toFixed(1)+"%";
-/* Heat scale for SOLD ÷ EV. Stops are percent of estimate: blue when a card
-   fetched a third of it, yellow on the estimate, red when it ran far past. */
-const HEAT=[[30,[91,123,255]],[65,[53,201,224]],[88,[95,224,138]],[100,[255,216,74]],[130,[255,154,60]],[170,[255,77,77]]];
+/* Heat scale for SOLD ÷ EV. Stops are percent of estimate: red at 50% and
+   under, through orange and yellow, to green at 100% and over. */
+const HEAT=[[50,[255,77,77]],[67,[255,154,60]],[84,[255,216,74]],[100,[124,255,79]]];
 function heatRGB(n){
   if(!(n>HEAT[0][0])) return HEAT[0][1];
   for(let i=1;i<HEAT.length;i++){
