@@ -440,6 +440,11 @@ tr.rzoff td.rzpick{opacity:1}
 #lotTbl td.wrap,#brkTbl td.wrap,#pipeTbl td.wrap,#secTbl td.wrap{white-space:normal;min-width:190px;max-width:330px}
 .thumb{width:34px;height:46px;object-fit:cover;background:var(--panel-2);border:1px solid var(--line);display:block;cursor:zoom-in}
 .pos{color:var(--green)} .neg{color:var(--red)}
+/* SOLD ÷ EV runs on a heat scale, cold (far under estimate) to hot (far over) */
+td.heat{font-weight:700}
+.heatkey{display:flex;align-items:center;gap:10px;margin:10px 0 0;font-size:11px;letter-spacing:.06em;color:var(--muted);opacity:.85}
+.heatkey i{display:block;width:220px;height:8px;border-radius:4px;
+  background:linear-gradient(90deg,#5b7bff 0%,#35c9e0 25%,#5fe08a 42%,#ffd84a 58%,#ff9a3c 75%,#ff4d4d 100%)}
 /* With every column switched on these tables run past 4,500px. Pin the
    identity column so you can still tell which lot a cell belongs to after
    scrolling right. */
@@ -557,6 +562,7 @@ tr.rzoff td.rzpick{opacity:1}
 <div id="page-lots">
 
   <div class="kpis" id="kpis"></div>
+  <div class="heatkey" title="Colour of every SOLD ÷ EV figure: blue is far under estimate, yellow is right on it, red is far over"><span>SOLD ÷ EV</span><span>30%</span><i></i><span>170%</span><span>cold = under estimate · yellow = 100% · hot = over</span></div>
 
   <div class="card" style="margin-top:16px">
     <div class="card-h"><span><span id="lotHead">SALES</span><span class="lotfresh" id="lotFresh"></span></span>
@@ -648,6 +654,7 @@ tr.rzoff td.rzpick{opacity:1}
     <h2 id="rsCrumbTitle"></h2>
   </div>
   <div class="kpis" id="rsKpis"></div>
+  <div class="heatkey" title="Colour of every SOLD ÷ EV figure: blue is far under estimate, yellow is right on it, red is far over"><span>SOLD ÷ EV</span><span>30%</span><i></i><span>170%</span><span>cold = under estimate · yellow = 100% · hot = over</span></div>
 
   <div id="rsList">
     <div class="card" style="margin-top:16px">
@@ -731,6 +738,7 @@ tr.rzoff td.rzpick{opacity:1}
       </span></div>
   </div>
   <div class="kpis" id="rpKpis" style="margin-top:16px"></div>
+  <div class="heatkey" title="Colour of every SOLD ÷ EV figure: blue is far under estimate, yellow is right on it, red is far over"><span>SOLD ÷ EV</span><span>30%</span><i></i><span>170%</span><span>cold = under estimate · yellow = 100% · hot = over</span></div>
   <div id="rpBody"></div>
   <p class="note" id="rpNote"></p>
 </div>
@@ -759,6 +767,24 @@ const usd=n=>(n<0?"-":"")+"$"+Math.abs(Number(n||0)).toLocaleString(undefined,{m
 const usdc=n=>(n<0?"-":"")+"$"+Math.round(Math.abs(Number(n||0))).toLocaleString("en-US");
 const exactTip=n=>{const v=Number(n||0);return v%1?` title="exactly ${v<0?"-":""}$${Math.abs(v).toFixed(2)}"`:"";};
 const pct=n=>n===null||n===undefined||isNaN(n)?"—":(n>0?"+":"")+Number(n).toFixed(1)+"%";
+/* Heat scale for SOLD ÷ EV. Stops are percent of estimate: blue when a card
+   fetched a third of it, yellow on the estimate, red when it ran far past. */
+const HEAT=[[30,[91,123,255]],[65,[53,201,224]],[88,[95,224,138]],[100,[255,216,74]],[130,[255,154,60]],[170,[255,77,77]]];
+function heatRGB(n){
+  if(!(n>HEAT[0][0])) return HEAT[0][1];
+  for(let i=1;i<HEAT.length;i++){
+    if(n<=HEAT[i][0]){
+      const a=HEAT[i-1], b=HEAT[i], f=(n-a[0])/(b[0]-a[0]);
+      return a[1].map((x,j)=>Math.round(x+(b[1][j]-x)*f));
+    }
+  }
+  return HEAT[HEAT.length-1][1];
+}
+function heatTd(n){
+  const c=heatRGB(n).join(",");
+  return `<td class="num heat" style="color:rgb(${c});background:rgba(${c},.13)">${pct2(n)}</td>`;
+}
+function heatTxt(n){ if(n===null||n===undefined||n===""||isNaN(n)) return "—"; return `<span style="color:rgb(${heatRGB(n).join(",")})">${pct2(n)}</span>`; }
 const pct2=n=>n===null||n===undefined||isNaN(n)?"—":Number(n).toFixed(1)+"%";
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 /* 9/30/26. Pinned to en-US so the order stays month-first rather than
@@ -1746,7 +1772,7 @@ function renderKpis(b){
     tile("TOTAL SOLD",usd(t.sold),`${fmt(t.sold_count)} sold`),
     tile("PROFIT",usd(t.profit),"sold minus cost of sold",t.profit>=0?"good":"bad"),
     tile("MARGIN",pct(t.margin),"profit ÷ sold",t.margin>=0?"good":"bad"),
-    tile("SOLD ÷ EV",pct2(t.sold_to_ev),"sold vs estimated value",t.sold_to_ev>=100?"good":"bad"),
+    tile("SOLD ÷ EV",heatTxt(t.sold_to_ev),"sold vs estimated value"),
     tile("AVG SOLD",usd(avgSold),"per card sold","gold")
   ].join("");
   $("#mGen").textContent=stamp(b.generated);
@@ -1908,11 +1934,10 @@ function cell(row,c){
       return `<td class="num ${n>0?"pos":n<0?"neg":""}">${pct(n)}</td>`;
     }
     /* A ratio against estimate, not a change: no + sign, and the colour
-       turns on 100% -- a lot fetching 41% of its estimate is not a gain. */
+       is a heat scale centred on 100% rather than a gain/loss pair. */
     case "ratio":{
       if(v===null||v===undefined||v==="") return `<td class="num">—</td>`;
-      const n=Number(v);
-      return `<td class="num ${n>=100?"pos":"neg"}">${pct2(n)}</td>`;
+      return heatTd(Number(v));
     }
     /* a plain answer in words: a tick alone leaves "no" looking like "unknown" */
     case "yesno":{
@@ -2562,7 +2587,7 @@ function pKpis(b){
     out.push(tile("SOLD",fmt(t.count),filtered?`of ${fmt(b.total)} premier sales`:"premier auctions closed"));
     out.push(tile("SOLD FOR",usd(t.sold),"what they fetched","gold"));
     out.push(tile("EST VALUE",usd(t.est_value),"what they were estimated at"));
-    out.push(tile("SOLD ÷ EV",pct2(t.sold_to_ev),"sold vs estimated value",t.sold_to_ev>=100?"good":"bad"));
+    out.push(tile("SOLD ÷ EV",heatTxt(t.sold_to_ev),"sold vs estimated value"));
     out.push(tile("PURCHASE COST",usd(t.cost),"what they cost"));
     out.push(tile("PROFIT",usd(t.profit),"sold minus cost",t.profit>=0?"good":"bad"));
     out.push(tile("MARGIN",pct(t.margin),"profit ÷ sold",t.margin>=0?"good":"bad"));
@@ -3046,7 +3071,7 @@ function rsCell(o,c){
   if(v===null||v===undefined||v==="") return `<td class="num">—</td>`;
   if(c.date)  return `<td class="num">${sheetDay(v)}</td>`;
   if(c.usd)   return `<td class="num">${v?usdc(v):"—"}</td>`;
-  if(c.ratio) return `<td class="num ${v>=100?"pos":"neg"}">${pct2(v)}</td>`;
+  if(c.ratio) return heatTd(v);
   if(c.pts)   return `<td class="num ${v>0?"pos":v<0?"neg":""}">${v>0?"+":""}${v.toFixed(1)} pts</td>`;
   if(c.pc)    return `<td class="num ${v>0?"pos":v<0?"neg":""}">${pct2(v)}</td>`;
   if(c.dec)   return `<td class="num">${v.toFixed(1)}</td>`;
@@ -3101,7 +3126,7 @@ function renderResearchList(){
   const waitingBacked=enough.reduce((a,o)=>a+o.wait,0);
   const tile=(k,v,s,cls)=>`<div class="kpi ${cls||""}"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s||""}</div></div>`;
   $("#rsKpis").innerHTML=[
-    tile("ALL CARDS",D.base===null?"—":pct2(D.base),`sold ÷ est. value, ${fmt(D.n)} sales`,D.base>=100?"good":"bad"),
+    tile("ALL CARDS",D.base===null?"—":heatTxt(D.base),`sold ÷ est. value, ${fmt(D.n)} sales`),
     tile(title+" VALUES",fmt(enough.length),`with ${fmt(min)} or more sales, of ${fmt(all.filter(o=>o.n).length)}`),
     tile("BEAT ALL CARDS",fmt(enough.filter(o=>o.vs>0).length),"sold for a larger share of estimate","good"),
     tile("WAITING WITH A RECORD",fmt(waitingBacked),`of ${fmt(D.waiting.length)} waiting cards`,"gold")
@@ -3203,7 +3228,7 @@ function renderResearchOne(){
 
   const tile=(k,v,s,cls)=>`<div class="kpi ${cls||""}"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s||""}</div></div>`;
   $("#rsKpis").innerHTML=[
-    tile("SOLD ÷ EV",g.pct===null?"—":pct2(g.pct),`${usd(g.sold)} against ${usd(g.ev)}`,g.pct>=100?"good":"bad"),
+    tile("SOLD ÷ EV",g.pct===null?"—":heatTxt(g.pct),`${usd(g.sold)} against ${usd(g.ev)}`),
     tile("VS ALL CARDS",g.vs===null?"—":(g.vs>0?"+":"")+g.vs.toFixed(1)+" pts",`all cards run ${pct2(D.base)}`,g.vs>0?"good":"bad"),
     tile("CARDS SOLD",fmt(g.n),g.last?`last one ${sheetDay(g.last)}`:""),
     tile("AVG SOLD",g.avg===null?"—":usd(g.avg),"per card"),
@@ -3520,7 +3545,7 @@ function rpCellOf(v,f){
     case "int":    return `<td class="num">${fmt(v)}</td>`;
     case "usd":    return `<td class="num">${usdc(v)}</td>`;
     case "signed": return `<td class="num ${v>0?"pos":v<0?"neg":""}">${usdc(v)}</td>`;
-    case "ratio":  return `<td class="num ${v>=100?"pos":"neg"}">${pct2(v)}</td>`;
+    case "ratio":  return heatTd(v);
     case "pts":    return `<td class="num ${v>0?"pos":v<0?"neg":""}">${v>0?"+":""}${v.toFixed(1)} pts</td>`;
     case "pc":     return `<td class="num ${v>0?"pos":v<0?"neg":""}">${pct2(v)}</td>`;
     case "dec":    return `<td class="num">${v.toFixed(1)}</td>`;
@@ -3536,7 +3561,7 @@ function rpRender(rep){
   $("#rpKpis").innerHTML=[
     tile("CARDS SOLD",fmt(T.n),P?`${fmt(P.n)} the month before`:"no month before"),
     tile("SOLD FOR",usd(T.sold),P?chg(T.sold,P.sold,true):"no month before","gold"),
-    tile("SOLD ÷ EV",T.pct===null?"—":pct2(T.pct),P&&P.pct!==null&&T.pct!==null?chg(T.pct,P.pct):`against ${usd(T.ev)} of estimate`,T.pct>=100?"good":"bad"),
+    tile("SOLD ÷ EV",T.pct===null?"—":heatTxt(T.pct),P&&P.pct!==null&&T.pct!==null?chg(T.pct,P.pct):`against ${usd(T.ev)} of estimate`),
     tile("PURCHASE COST",usd(T.cost),"what they cost"),
     tile("PROFIT",usd(T.profit),"sold minus cost",T.profit>=0?"good":"bad"),
     tile("MARGIN",pct2(T.margin),P&&P.margin!==null?chg(T.margin,P.margin):"profit ÷ sold",T.margin>=0?"good":"bad")
